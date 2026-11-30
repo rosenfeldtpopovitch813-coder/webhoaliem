@@ -2173,7 +2173,7 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
   padding:16px;
 }
 .donate-modal-dialog{
-  width:min(440px,100%);
+  width:min(390px,100%);
   max-height:92dvh;
   border-radius:18px;
   border:1px solid var(--stroke);
@@ -2239,14 +2239,14 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
   font-weight:600;
 }
 .donate-qr-frame{
-  width:min(310px,100%);
-  padding:10px;
+  width:min(236px,100%);
+  padding:8px;
   border-radius:14px;
   background:#ffffff;
   border:1px solid var(--stroke);
   box-shadow:0 6px 18px -8px rgba(15,23,42,.22);
 }
-.donate-qr-image{display:block;width:100%;height:auto;border-radius:8px}
+.donate-qr-image{display:block;width:100%;aspect-ratio:1/1;height:auto;border-radius:8px}
 .donate-bank-bar{
   width:100%;
   display:flex;

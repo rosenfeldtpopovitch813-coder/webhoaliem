@@ -287,7 +287,7 @@ function openDonateModal() {
 
   const qrFrame = element('div', 'donate-qr-frame');
   const qrImg = document.createElement('img');
-  qrImg.src = '/images/donate-qr.jpg';
+  qrImg.src = '/images/donate-qr.jpg?v=2';
   qrImg.alt = 'Mã VietQR Agribank ủng hộ admin — NGUYEN TRAN KHUONG — 8888966111649';
   qrImg.className = 'donate-qr-image';
   qrImg.loading = 'eager';
