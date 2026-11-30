@@ -352,8 +352,18 @@ function drawAccount() {
     })); return;
   }
   const badge = element('div', 'user-chip');
-  if (user.photoURL?.startsWith('https://')) {
-    const avatar = document.createElement('img'); avatar.src = user.photoURL; avatar.alt = ''; avatar.referrerPolicy = 'no-referrer'; badge.append(avatar);
+  const safePhoto = typeof user.photoURL === 'string' && (/^https:\/\//i.test(user.photoURL) || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(user.photoURL))
+    ? user.photoURL
+    : '';
+  if (safePhoto) {
+    const avatar = document.createElement('img');
+    avatar.src = safePhoto;
+    avatar.alt = '';
+    avatar.referrerPolicy = 'no-referrer';
+    avatar.onerror = () => {
+      avatar.replaceWith(element('span', 'avatar-fallback', (user.displayName || 'H').slice(0, 1).toUpperCase()));
+    };
+    badge.append(avatar);
   } else { badge.append(element('span', 'avatar-fallback', (user.displayName || 'H').slice(0, 1).toUpperCase())); }
   const texts = element('div', 'user-meta'); texts.append(element('strong', '', user.displayName || 'Người học'), element('small', '', 'Tài khoản Google'));
   badge.append(texts);

@@ -19,5 +19,5 @@ export const AppStore = new ReactiveStore({
   route: '/', activeTab: 'home', theme: 'aurora', focusActive: false,
   examLockdown: false, activeExamId: null,
   timeSynced: false, notice: '',
-  studyStats: null, loginStreak: 0, bestLoginStreak: 0
+  studyStats: null, loginStreak: 0, bestLoginStreak: 0, syncedCalendar: null
 });

@@ -16,18 +16,44 @@ export function syncStudyStatsToStore(stats) {
   });
 }
 
-async function syncDailyLoginCheckin(user) {
+async function syncDailyLoginCheckin(user, currentGen) {
   if (!user?.uid) return;
   try {
     const token = await user.getIdToken();
-    const res = await fetch('/api/study-tracker', {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store'
-    });
-    if (!res.ok) return;
-    const data = await res.json().catch(() => null);
-    if (data?.stats) syncStudyStatsToStore(data.stats);
-  } catch { /* non-blocking background stats sync */ }
+    const [statsRes, profileRes] = await Promise.all([
+      fetch('/api/study-tracker', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      }).catch(() => null),
+      fetch('/api/profile', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      }).catch(() => null)
+    ]);
+    if (currentGen !== generation) return;
+    if (statsRes?.ok) {
+      const data = await statsRes.json().catch(() => null);
+      if (data?.stats) syncStudyStatsToStore(data.stats);
+    }
+    if (profileRes?.ok) {
+      const pData = await profileRes.json().catch(() => null);
+      if (pData?.profile) {
+        const curUser = AppStore.get('user');
+        if (curUser && curUser.uid === user.uid) {
+          AppStore.set('user', {
+            ...curUser,
+            displayName: pData.profile.displayName || curUser.displayName,
+            photoURL: typeof pData.profile.photoURL === 'string' ? pData.profile.photoURL : curUser.photoURL,
+            googleName: pData.profile.googleName || user.displayName || '',
+            googlePhotoURL: pData.profile.googlePhotoURL || user.photoURL || ''
+          });
+        }
+      }
+      if (pData && 'calendar' in pData) {
+        AppStore.set('syncedCalendar', pData.calendar || null);
+      }
+    }
+  } catch { /* non-blocking background stats & profile sync */ }
 }
 
 function withTimeout(promise, ms, fallbackValue = null) {
@@ -92,6 +118,7 @@ export function startAuth() {
         }
         pendingRedirect = false;
         AppStore.set('studyStats', null);
+        AppStore.set('syncedCalendar', null);
         AppStore.set('loginStreak', 0);
         AppStore.set('bestLoginStreak', 0);
         AppStore.set('authLoading', false);
@@ -101,7 +128,7 @@ export function startAuth() {
     pendingRedirect = false;
     // Release the loading screen immediately once user identity is known; sync RTDB profile/theme non-blockingly.
     AppStore.set('authLoading', false);
-    if (current === generation) void syncDailyLoginCheckin(user);
+    if (current === generation) void syncDailyLoginCheckin(user, current);
     void (async () => {
       try {
         await withTimeout(upsertUserProfile(user), 6000);

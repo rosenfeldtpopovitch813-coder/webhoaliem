@@ -1368,7 +1368,13 @@ body.is-exam-lockdown .bg-music-mini,body.is-exam-lockdown .focus-mini-pill{disp
 .home-board-my-streak{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 12px;margin-bottom:10px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--stroke));background:color-mix(in srgb,var(--accent) 10%,var(--panel-2));font-size:12px}
 .home-board-my-streak svg{color:#f59e0b}
 .home-board-list{display:grid;gap:8px}
-.home-board-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-radius:13px;border:1px solid var(--stroke);background:var(--panel-2)}
+.home-board-row{display:grid;grid-template-columns:32px 36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;border:1px solid var(--stroke);background:var(--panel-2)}
+.home-board-avatar{width:36px;height:36px;border-radius:50%;overflow:hidden;border:1px solid var(--stroke);background:var(--panel);display:grid;place-items:center;flex:none}
+.home-board-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.home-board-avatar-fallback{font-size:13px;font-weight:800;color:var(--accent);line-height:1}
+.home-board-row.top-1 .home-board-avatar{border-color:#f59e0b}
+.home-board-row.top-2 .home-board-avatar{border-color:#94a3b8}
+.home-board-row.top-3 .home-board-avatar{border-color:#d97706}
 .home-board-rank{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--panel);border:1px solid var(--stroke);font-weight:900;font-size:13px;color:var(--text)}
 .home-board-row.top-1{background:linear-gradient(120deg,color-mix(in srgb,#f59e0b 26%,var(--panel)),color-mix(in srgb,#fde047 12%,var(--panel-2)));border-color:color-mix(in srgb,#f59e0b 65%,var(--stroke))}
 .home-board-row.top-1 .home-board-rank{background:linear-gradient(135deg,#f59e0b,#eab308);color:#111827;border-color:#fde047;font-size:15px}
@@ -2061,4 +2067,70 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
   .exam-unified-tf-row,.exu-tf-studio-row{flex-direction:column;align-items:stretch}
   .exam-share-link-row{flex-direction:column;align-items:stretch}
   .exu-stack,.exam-unified-workspace{padding-bottom:84px}
+}
+
+/* ==========================================================================
+   Overview Account Profile (Editable Name & Avatar), Study/Streak Summary
+   & Cross-Device Calendar Sync Status — 100% HTVVM Semantic Tokens
+   ========================================================================== */
+.home-account-strip{display:grid;grid-template-columns:minmax(260px,.92fr) minmax(0,1.45fr);gap:14px;align-items:stretch}
+.home-profile-card,.home-study-card{border-radius:16px;border:1px solid var(--stroke);background:var(--panel);box-shadow:var(--shadow-card);padding:16px 18px;display:grid;gap:12px;min-width:0}
+.home-profile-card{align-content:space-between}
+.home-profile-identity{display:flex;align-items:center;gap:14px;min-width:0}
+.home-profile-avatar-host{flex:none}
+.home-profile-avatar{width:56px;height:56px;border-radius:50%;overflow:hidden;border:2px solid color-mix(in srgb,var(--accent) 55%,var(--stroke));background:var(--panel-2);display:grid;place-items:center}
+.home-profile-avatar.is-lg{width:72px;height:72px}
+.home-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.home-profile-avatar-fallback{font-size:21px;font-weight:900;color:var(--accent);line-height:1}
+.home-profile-avatar.is-lg .home-profile-avatar-fallback{font-size:26px}
+.home-profile-texts{display:grid;gap:3px;min-width:0}
+.home-profile-name{font-size:16px;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-profile-meta{font-size:11.5px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.home-profile-edit-btn{justify-self:start}
+
+.home-study-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.home-study-title-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.home-study-heading{font-size:14.5px;font-weight:800;color:var(--text)}
+.home-study-live-badge{padding:3px 9px;border-radius:999px;border:1px solid var(--stroke);background:var(--panel-2);color:var(--muted);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.home-study-live-badge.is-live{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent)}
+.home-study-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.home-study-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.home-study-metric{padding:11px 13px;border-radius:12px;border:1px solid var(--stroke);background:var(--panel-2);display:grid;gap:3px;min-width:0}
+.home-study-metric.is-streak{border-color:color-mix(in srgb,#f59e0b 45%,var(--stroke));background:color-mix(in srgb,#f59e0b 8%,var(--panel-2))}
+.home-study-metric-label{font-size:11px;font-weight:700;color:var(--muted)}
+.home-study-metric-val{font-size:16.5px;font-weight:900;color:var(--text);line-height:1.25}
+.home-study-metric.is-streak .home-study-metric-val{color:#f59e0b}
+[data-theme="light"] .home-study-metric.is-streak .home-study-metric-val,[data-theme="clay"] .home-study-metric.is-streak .home-study-metric-val{color:#b45309}
+.home-study-metric-sub{font-size:11px;color:var(--muted);line-height:1.4}
+
+.home-rank-progress{display:grid;gap:6px}
+.home-rank-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);font-weight:600}
+.home-rank-track{height:8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--stroke);overflow:hidden}
+.home-rank-fill{height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width 260ms ease}
+
+.home-profile-modal{width:min(520px,100%)!important;display:grid;gap:14px}
+.home-profile-edit-preview{display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;border:1px solid var(--stroke);background:var(--panel-2)}
+.home-profile-edit-hint{display:grid;gap:3px;font-size:12px}
+.home-profile-edit-hint small{color:var(--muted);line-height:1.45}
+.home-profile-avatar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.home-profile-field-label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--text)}
+.home-profile-status{margin:0;min-height:18px;font-size:12px;font-weight:600;color:var(--accent)}
+.home-profile-status.is-error{color:#ef4444}
+[data-theme="light"] .home-profile-status.is-error,[data-theme="clay"] .home-profile-status.is-error{color:#b91c1c}
+.home-profile-modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+.home-cal-sync-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.home-cal-sync-badge{padding:4px 9px;border-radius:999px;border:1px solid var(--stroke);background:var(--panel-2);color:var(--muted);font-size:11px;font-weight:700}
+.home-cal-sync-badge.is-synced{border-color:color-mix(in srgb,var(--accent) 45%,var(--stroke));color:var(--accent)}
+.home-cal-sync-badge.is-syncing{border-color:var(--accent);color:var(--text)}
+.home-cal-sync-badge.is-warn{border-color:#d97706;color:#d97706}
+
+@media(max-width:980px){
+  .home-account-strip{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .home-study-metrics{grid-template-columns:1fr}
+  .home-board-row{grid-template-columns:28px 32px minmax(0,1fr) auto;gap:8px;padding:9px 10px}
+  .home-board-avatar{width:32px;height:32px}
+  .home-cal-sync-row{margin-left:0}
 }

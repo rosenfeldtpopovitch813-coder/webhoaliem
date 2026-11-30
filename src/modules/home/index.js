@@ -3,14 +3,22 @@ import { icon } from '../../core/icons.js';
 import { navigate } from '../../core/router.js';
 import { auth } from '../../core/firebase.js';
 import { AppStore } from '../../core/store.js';
+import { getFocusState, subscribeFocus, formatTimerClock } from '../../core/focus-session.js';
 import {
   COUNTDOWN_UNITS,
   computeEventCountdown,
   getNextStreakMilestone,
   getReachedStreakMilestone,
   isStreakMilestone,
+  rankProgressFor,
   titleFor
 } from '../../../shared/study-core.js';
+import {
+  MAX_DISPLAY_NAME_LEN,
+  MIN_DISPLAY_NAME_LEN,
+  isSafeAvatarUrl,
+  reconcileCalendarState
+} from '../../../shared/user-sync.js';
 
 const modules = [
   ['exam-paper', 'Soạn đề', 'Gõ đề trực tiếp, tùy chỉnh phông chữ, màu sắc, công thức Toán/Hóa, xuất .docx & PDF', '/exam-paper'],
@@ -32,6 +40,7 @@ const fmt = seconds => {
 const EVENTS_STORAGE_KEY = 'htvvm-countdown-events-v1';
 const ACTIVE_EVENT_KEY = 'htvvm-countdown-active-id-v1';
 const UNITS_STORAGE_KEY = 'htvvm-countdown-units-v1';
+const CALENDAR_STATE_PREFIX = 'htvvm-calendar-state-v2:';
 
 const UNIT_LABELS = {
   years: 'Năm',
@@ -41,6 +50,90 @@ const UNIT_LABELS = {
   minutes: 'Phút',
   seconds: 'Giây'
 };
+
+function currentProfileInfo() {
+  const storeUser = AppStore.get('user');
+  const authUser = auth?.currentUser;
+  const uid = storeUser?.uid || authUser?.uid || '';
+  const displayName = String(storeUser?.displayName || authUser?.displayName || 'Người học').trim() || 'Người học';
+  const rawPhoto = storeUser && 'photoURL' in storeUser ? storeUser.photoURL : (authUser?.photoURL || '');
+  const photoURL = typeof rawPhoto === 'string' && isSafeAvatarUrl(rawPhoto) ? rawPhoto : '';
+  const email = storeUser?.email || authUser?.email || '';
+  const googlePhotoURL = storeUser?.googlePhotoURL || authUser?.photoURL || '';
+  return { uid, displayName, photoURL, email, googlePhotoURL, signedIn: Boolean(uid) };
+}
+
+function createAvatarNode(photoURL, displayName, baseClass = 'home-board-avatar') {
+  const wrap = element('span', baseClass);
+  const initial = (String(displayName || 'H').trim().slice(0, 1) || 'H').toUpperCase();
+  const safe = typeof photoURL === 'string' && photoURL.trim() && isSafeAvatarUrl(photoURL) ? photoURL.trim() : '';
+  if (safe) {
+    const img = document.createElement('img');
+    img.src = safe;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.loading = 'lazy';
+    img.onerror = () => {
+      wrap.replaceChildren(element('span', `${baseClass}-fallback`, initial));
+    };
+    wrap.append(img);
+  } else {
+    wrap.append(element('span', `${baseClass}-fallback`, initial));
+  }
+  return wrap;
+}
+
+function compressAvatarImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('Hãy chọn tệp ảnh hợp lệ (PNG, JPG, WebP).'));
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('Ảnh gốc quá lớn (tối đa 10 MB).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp ảnh không hợp lệ hoặc bị hỏng.'));
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+          return;
+        }
+        const side = Math.min(img.width, img.height);
+        const sx = Math.max(0, Math.floor((img.width - side) / 2));
+        const sy = Math.max(0, Math.floor((img.height - side) / 2));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+
+        const attempts = [
+          ['image/webp', 0.82],
+          ['image/jpeg', 0.82],
+          ['image/jpeg', 0.68]
+        ];
+        for (const [mime, quality] of attempts) {
+          const out = canvas.toDataURL(mime, quality);
+          if (out.startsWith(`data:${mime};base64,`) && out.length <= 85_000) {
+            resolve(out);
+            return;
+          }
+        }
+        reject(new Error('Không thể nén ảnh xuống dưới 85 KB. Hãy chọn ảnh nhẹ hơn.'));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function createDefaultEvents() {
   const now = new Date();
@@ -63,49 +156,87 @@ function createDefaultEvents() {
   ];
 }
 
-function loadSavedEvents() {
+function normalizeLocalEventList(raw) {
+  if (!Array.isArray(raw) || !raw.length) return null;
+  const valid = raw
+    .filter(e => e && typeof e.title === 'string' && Number.isFinite(Number(e.targetMs)))
+    .map(e => ({
+      id: String(e.id || `evt-${Date.now()}`),
+      title: String(e.title).slice(0, 90),
+      year: Number(e.year) || new Date(Number(e.targetMs)).getFullYear(),
+      month: Number(e.month) || (new Date(Number(e.targetMs)).getMonth() + 1),
+      day: Number(e.day) || new Date(Number(e.targetMs)).getDate(),
+      hour: Number.isFinite(Number(e.hour)) ? Number(e.hour) : 7,
+      minute: Number.isFinite(Number(e.minute)) ? Number(e.minute) : 30,
+      targetMs: Number(e.targetMs)
+    }));
+  return valid.length ? valid : null;
+}
+
+function calendarStorageKeyFor(uid) {
+  return `${CALENDAR_STATE_PREFIX}${encodeURIComponent(uid || 'guest')}`;
+}
+
+function loadLocalCalendarState(uid = '') {
   try {
-    const raw = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY) || 'null');
-    if (Array.isArray(raw) && raw.length) {
-      const valid = raw
-        .filter(e => e && typeof e.title === 'string' && Number.isFinite(Number(e.targetMs)))
-        .map(e => ({
-          id: String(e.id || `evt-${Date.now()}`),
-          title: String(e.title).slice(0, 90),
-          year: Number(e.year) || new Date(Number(e.targetMs)).getFullYear(),
-          month: Number(e.month) || (new Date(Number(e.targetMs)).getMonth() + 1),
-          day: Number(e.day) || new Date(Number(e.targetMs)).getDate(),
-          hour: Number.isFinite(Number(e.hour)) ? Number(e.hour) : 7,
-          minute: Number.isFinite(Number(e.minute)) ? Number(e.minute) : 30,
-          targetMs: Number(e.targetMs)
-        }));
-      if (valid.length) return valid;
+    const scopedRaw = JSON.parse(localStorage.getItem(calendarStorageKeyFor(uid)) || 'null');
+    if (scopedRaw && typeof scopedRaw === 'object') {
+      const events = normalizeLocalEventList(scopedRaw.events);
+      if (events) {
+        const activeEventId = events.some(e => e.id === scopedRaw.activeEventId) ? scopedRaw.activeEventId : events[0].id;
+        const units = Array.isArray(scopedRaw.enabledUnits)
+          ? COUNTDOWN_UNITS.filter(u => scopedRaw.enabledUnits.includes(u))
+          : [];
+        return {
+          events,
+          activeEventId,
+          enabledUnits: units.length ? units : [...COUNTDOWN_UNITS],
+          updatedAt: Math.max(0, Math.floor(Number(scopedRaw.updatedAt) || 0)),
+          isCustomLocal: Boolean(scopedRaw.updatedAt > 0)
+        };
+      }
     }
   } catch {}
-  return createDefaultEvents();
-}
 
-function saveEventsToStorage(events, activeId) {
+  // Legacy global localStorage fallback so existing users keep their saved events on first sync
   try {
-    localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events));
-    if (activeId) localStorage.setItem(ACTIVE_EVENT_KEY, activeId);
-  } catch {}
-}
-
-function loadEnabledUnits() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(UNITS_STORAGE_KEY) || 'null');
-    if (Array.isArray(raw)) {
-      const filtered = COUNTDOWN_UNITS.filter(u => raw.includes(u));
-      if (filtered.length) return filtered;
+    const rawEvents = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY) || 'null');
+    const events = normalizeLocalEventList(rawEvents);
+    const rawUnits = JSON.parse(localStorage.getItem(UNITS_STORAGE_KEY) || 'null');
+    const units = Array.isArray(rawUnits) ? COUNTDOWN_UNITS.filter(u => rawUnits.includes(u)) : [];
+    const activeStored = localStorage.getItem(ACTIVE_EVENT_KEY) || '';
+    if (events) {
+      return {
+        events,
+        activeEventId: events.some(e => e.id === activeStored) ? activeStored : events[0].id,
+        enabledUnits: units.length ? units : [...COUNTDOWN_UNITS],
+        updatedAt: 0,
+        isCustomLocal: events.some(e => e.id !== 'evt-default-thpt') || (units.length > 0 && units.length < COUNTDOWN_UNITS.length)
+      };
     }
   } catch {}
-  return [...COUNTDOWN_UNITS];
+
+  const defaults = createDefaultEvents();
+  return {
+    events: defaults,
+    activeEventId: defaults[0].id,
+    enabledUnits: [...COUNTDOWN_UNITS],
+    updatedAt: 0,
+    isCustomLocal: false
+  };
 }
 
-function saveEnabledUnits(units) {
+function writeLocalCalendarState(uid, state) {
   try {
-    localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(units));
+    localStorage.setItem(calendarStorageKeyFor(uid), JSON.stringify({
+      events: state.events,
+      activeEventId: state.activeEventId,
+      enabledUnits: state.enabledUnits,
+      updatedAt: state.updatedAt || 0
+    }));
+    localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(state.events));
+    if (state.activeEventId) localStorage.setItem(ACTIVE_EVENT_KEY, state.activeEventId);
+    localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(state.enabledUnits));
   } catch {}
 }
 
@@ -207,21 +338,303 @@ export function renderHome() {
   wrap.append(hero);
 
   // ============================================================================
-  // 1. EVENT CALENDAR & 3D FLIP COUNTDOWN CLOCK
+  // 0. ACCOUNT PROFILE (EDITABLE NAME & AVATAR) + OVERVIEW STUDY TIME & STREAK
   // ============================================================================
-  let savedEvents = loadSavedEvents();
-  let activeEventId = (() => {
-    try {
-      const id = localStorage.getItem(ACTIVE_EVENT_KEY);
-      if (id && savedEvents.some(e => e.id === id)) return id;
-    } catch {}
-    return savedEvents[0]?.id || '';
-  })();
-  let enabledUnits = loadEnabledUnits();
+  const accountStrip = element('section', 'home-account-strip');
+  const profileCard = element('div', 'home-profile-card');
+  const profileLeft = element('div', 'home-profile-identity');
+  const profileAvatarHost = element('div', 'home-profile-avatar-host');
+  const profileTextCol = element('div', 'home-profile-texts');
+  const profileNameEl = element('strong', 'home-profile-name', 'Khách học tập');
+  const profileMetaEl = element('small', 'home-profile-meta', 'Đăng nhập Google để sửa tên hiển thị trên BXH và đồng bộ lịch.');
+  profileTextCol.append(profileNameEl, profileMetaEl);
+  profileLeft.append(profileAvatarHost, profileTextCol);
+
+  const editProfileBtn = button(' Sửa tên & ảnh', 'focus-btn is-sm home-profile-edit-btn', () => openProfileEditorModal());
+  editProfileBtn.prepend(icon('edit', 14));
+  profileCard.append(profileLeft, editProfileBtn);
+
+  const studyCard = element('div', 'home-study-card');
+  const studyHead = element('div', 'home-study-head');
+  const studyTitleWrap = element('div', 'home-study-title-wrap');
+  const studyLiveBadge = element('span', 'home-study-live-badge', 'Chưa bấm giờ');
+  studyTitleWrap.append(element('strong', 'home-study-heading', 'Thời gian học & Chuỗi học'), studyLiveBadge);
+  const studyHeadActions = element('div', 'home-study-actions');
+  const certTopBtn = button('Mốc chuỗi', 'focus-btn is-sm', () => {
+    const snap = latestStudyMetrics();
+    openStreakCelebrationModal(snap);
+  });
+  const gotoFocusBtn = button('Góc tập trung →', 'focus-btn is-sm', () => navigate('/focus'));
+  studyHeadActions.append(certTopBtn, gotoFocusBtn);
+  studyHead.append(studyTitleWrap, studyHeadActions);
+
+  const studyMetricsGrid = element('div', 'home-study-metrics');
+  const metricTodayVal = element('strong', 'home-study-metric-val exu-tabular', '0 giờ 0 phút');
+  const metricTodaySub = element('small', 'home-study-metric-sub', 'Rank hôm nay: Nước tinh khiết');
+  const metricTotalVal = element('strong', 'home-study-metric-val exu-tabular', '0 giờ 0 phút');
+  const metricTotalSub = element('small', 'home-study-metric-sub', 'Tổng thời gian tích lũy');
+  const metricStreakVal = element('strong', 'home-study-metric-val exu-tabular', '0 ngày');
+  const metricStreakSub = element('small', 'home-study-metric-sub', 'Kỷ lục 0 ngày · Mốc kế: 3 ngày');
+
+  for (const [lbl, valEl, subEl, extraCls] of [
+    ['Học hôm nay', metricTodayVal, metricTodaySub, ''],
+    ['Tổng giờ học', metricTotalVal, metricTotalSub, ''],
+    ['Chuỗi học', metricStreakVal, metricStreakSub, ' is-streak']
+  ]) {
+    const box = element('div', `home-study-metric${extraCls}`);
+    box.append(element('span', 'home-study-metric-label', lbl), valEl, subEl);
+    studyMetricsGrid.append(box);
+  }
+
+  const rankProgressWrap = element('div', 'home-rank-progress');
+  const rankProgressMeta = element('div', 'home-rank-progress-meta');
+  const rankCurrLabel = element('span', '', 'Rank hôm nay: Nước tinh khiết');
+  const rankNextLabel = element('span', 'exu-tabular', 'Còn 1 giờ 0 phút lên Caffein');
+  rankProgressMeta.append(rankCurrLabel, rankNextLabel);
+  const rankTrack = element('div', 'home-rank-track');
+  const rankFill = element('div', 'home-rank-fill');
+  rankTrack.append(rankFill);
+  rankProgressWrap.append(rankProgressMeta, rankTrack);
+
+  studyCard.append(studyHead, studyMetricsGrid, rankProgressWrap);
+  accountStrip.append(profileCard, studyCard);
+  wrap.append(accountStrip);
+
+  function latestStudyMetrics(extraStats = null) {
+    const storeStats = AppStore.get('studyStats') || {};
+    const focusSnap = getFocusState();
+    const src = extraStats || {};
+    const todaySeconds = Math.max(
+      Number(src.todaySeconds) || 0,
+      Number(storeStats.todaySeconds) || 0,
+      Number(focusSnap.liveTodaySeconds) || 0
+    );
+    const totalSeconds = Math.max(
+      Number(src.totalSeconds) || 0,
+      Number(storeStats.totalSeconds) || 0,
+      Number(focusSnap.liveTotalSeconds) || 0
+    );
+    const streak = Math.max(
+      Number.isFinite(Number(src.streak)) ? Number(src.streak) : 0,
+      Number(storeStats.streak) || 0,
+      Number(focusSnap.liveStreak) || 0
+    );
+    const bestStreak = Math.max(Number(src.bestStreak) || 0, Number(storeStats.bestStreak) || 0, streak);
+    return { todaySeconds, totalSeconds, streak, bestStreak, focusSnap };
+  }
+
+  function paintProfileCard() {
+    const info = currentProfileInfo();
+    profileAvatarHost.replaceChildren(createAvatarNode(info.photoURL, info.displayName, 'home-profile-avatar'));
+    if (info.signedIn) {
+      profileNameEl.textContent = info.displayName;
+      profileMetaEl.textContent = info.email
+        ? `${info.email} · Tên & ảnh dùng chung cho Bảng xếp hạng`
+        : 'Tên & ảnh đại diện dùng chung cho Bảng xếp hạng';
+      editProfileBtn.disabled = false;
+      editProfileBtn.hidden = false;
+    } else {
+      profileNameEl.textContent = 'Chưa đăng nhập';
+      profileMetaEl.textContent = 'Đăng nhập Google để sửa tên hiển thị trên BXH, đồng bộ giờ học và lịch sự kiện.';
+      editProfileBtn.disabled = true;
+      editProfileBtn.hidden = true;
+    }
+  }
+
+  function paintStudyOverview(extraStats = null) {
+    const { todaySeconds, totalSeconds, streak, bestStreak, focusSnap } = latestStudyMetrics(extraStats);
+    const rp = rankProgressFor(todaySeconds);
+    const nextMs = getNextStreakMilestone(streak);
+    const reached = getReachedStreakMilestone(streak);
+
+    metricTodayVal.textContent = fmt(todaySeconds);
+    metricTodaySub.textContent = `Rank hôm nay: ${rp.currentTitle}`;
+    metricTotalVal.textContent = fmt(totalSeconds);
+    metricTotalSub.textContent = focusSnap.counting
+      ? 'Đang tính giờ trực tiếp'
+      : 'Tích lũy toàn bộ phiên học';
+    metricStreakVal.textContent = `${streak} ngày`;
+    metricStreakSub.textContent = `Kỷ lục ${bestStreak} ngày · Mốc kế: ${nextMs} ngày`;
+
+    studyLiveBadge.textContent = focusSnap.counting
+      ? `Đang học · ${formatTimerClock(focusSnap.seconds)}`
+      : (focusSnap.running ? `Đang nghỉ · ${formatTimerClock(focusSnap.seconds)}` : 'Đồng bộ trực tiếp');
+    studyLiveBadge.classList.toggle('is-live', Boolean(focusSnap.counting));
+
+    rankCurrLabel.textContent = `Rank hôm nay: ${rp.currentTitle}`;
+    rankNextLabel.textContent = rp.isMax
+      ? 'Đã đạt cấp cao nhất hôm nay'
+      : `Còn ${fmt(rp.remainingSeconds)} lên ${rp.nextTitle}`;
+    rankFill.style.width = `${Math.round(rp.progressRatio * 100)}%`;
+    certTopBtn.textContent = reached ? `Mốc ${reached} ngày` : 'Xem mốc chuỗi';
+  }
+
+  function openProfileEditorModal() {
+    const user = auth?.currentUser;
+    if (!user) return;
+    const info = currentProfileInfo();
+    const overlay = element('div', 'home-modal-backdrop');
+    const modal = element('section', 'home-modal-dialog home-profile-modal');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Chỉnh sửa hồ sơ tài khoản');
+
+    let draftPhoto = info.photoURL;
+    let resetToGoogle = false;
+
+    const head = element('div', 'home-modal-head');
+    head.append(
+      element('h3', 'section-heading', 'Chỉnh sửa hồ sơ tài khoản'),
+      button('Đóng ✕', 'focus-btn is-sm', () => overlay.remove())
+    );
+
+    const previewRow = element('div', 'home-profile-edit-preview');
+    const previewAvatarSlot = element('div', 'home-profile-avatar-host');
+    const previewHint = element('div', 'home-profile-edit-hint');
+    previewHint.append(
+      element('strong', '', 'Ảnh đại diện'),
+      element('small', '', 'Hiển thị trên Tổng quan, thanh tiêu đề và trước tên của bạn trên Bảng xếp hạng.')
+    );
+    previewRow.append(previewAvatarSlot, previewHint);
+
+    const avatarActions = element('div', 'home-profile-avatar-actions');
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/png,image/jpeg,image/webp';
+    fileInput.hidden = true;
+
+    const uploadBtn = button(' Chọn ảnh từ máy', 'focus-btn is-sm', () => fileInput.click());
+    uploadBtn.prepend(icon('camera', 14));
+    const googleBtn = button('Dùng ảnh Google', 'focus-btn is-sm', () => {
+      draftPhoto = info.googlePhotoURL || '';
+      resetToGoogle = true;
+      refreshPreview();
+    });
+    const clearAvatarBtn = button('Dùng chữ cái', 'focus-btn is-sm', () => {
+      draftPhoto = '';
+      resetToGoogle = false;
+      refreshPreview();
+    });
+    avatarActions.append(fileInput, uploadBtn, googleBtn, clearAvatarBtn);
+
+    const nameLabel = element('label', 'home-profile-field-label', `Tên hiển thị (${MIN_DISPLAY_NAME_LEN}–${MAX_DISPLAY_NAME_LEN} ký tự)`);
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'exam-input';
+    nameInput.maxLength = MAX_DISPLAY_NAME_LEN;
+    nameInput.minLength = MIN_DISPLAY_NAME_LEN;
+    nameInput.value = info.displayName;
+    nameInput.placeholder = 'Nhập tên hiển thị trên Tổng quan và Bảng xếp hạng…';
+    nameLabel.append(nameInput);
+
+    const statusMsg = element('p', 'home-profile-status', '');
+
+    function refreshPreview() {
+      previewAvatarSlot.replaceChildren(
+        createAvatarNode(draftPhoto, nameInput.value.trim() || info.displayName, 'home-profile-avatar is-lg')
+      );
+    }
+
+    nameInput.addEventListener('input', refreshPreview);
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!f) return;
+      statusMsg.textContent = 'Đang nén ảnh đại diện…';
+      statusMsg.classList.remove('is-error');
+      try {
+        draftPhoto = await compressAvatarImageFile(f);
+        resetToGoogle = false;
+        refreshPreview();
+        statusMsg.textContent = 'Đã chọn ảnh đại diện mới. Bấm “Lưu thay đổi” để áp dụng.';
+      } catch (err) {
+        statusMsg.textContent = err?.message || 'Không xử lý được ảnh.';
+        statusMsg.classList.add('is-error');
+      }
+    });
+
+    const footer = element('div', 'home-profile-modal-actions');
+    const cancelBtn = button('Hủy', 'focus-btn', () => overlay.remove());
+    const saveBtn = button('Lưu thay đổi', 'primary-btn', async () => {
+      const nextName = nameInput.value.replace(/\s+/g, ' ').trim();
+      if (nextName.length < MIN_DISPLAY_NAME_LEN || nextName.length > MAX_DISPLAY_NAME_LEN) {
+        statusMsg.textContent = `Tên hiển thị phải từ ${MIN_DISPLAY_NAME_LEN} đến ${MAX_DISPLAY_NAME_LEN} ký tự.`;
+        statusMsg.classList.add('is-error');
+        nameInput.focus();
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Đang lưu…';
+      statusMsg.textContent = '';
+      statusMsg.classList.remove('is-error');
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/profile', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update-profile',
+            displayName: nextName,
+            photoURL: draftPhoto,
+            resetAvatarToGoogle: resetToGoogle
+          }),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const prof = data.profile || { displayName: nextName, photoURL: draftPhoto };
+        const curUser = AppStore.get('user') || { uid: user.uid, email: user.email };
+        AppStore.set('user', {
+          ...curUser,
+          displayName: prof.displayName || nextName,
+          photoURL: typeof prof.photoURL === 'string' ? prof.photoURL : draftPhoto,
+          googleName: prof.googleName || curUser.googleName || user.displayName || '',
+          googlePhotoURL: prof.googlePhotoURL || curUser.googlePhotoURL || user.photoURL || ''
+        });
+        paintProfileCard();
+        overlay.remove();
+        await loadBoard(true);
+      } catch (err) {
+        statusMsg.textContent = err?.message || 'Không lưu được hồ sơ.';
+        statusMsg.classList.add('is-error');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Lưu thay đổi';
+      }
+    });
+    footer.append(cancelBtn, saveBtn);
+
+    refreshPreview();
+    modal.append(head, previewRow, avatarActions, nameLabel, statusMsg, footer);
+    overlay.append(modal);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    const onEsc = (e) => {
+      if (e.key === 'Escape') {
+        overlay.remove();
+        window.removeEventListener('keydown', onEsc);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    document.body.append(overlay);
+    nameInput.focus();
+    nameInput.select();
+  }
+
+  // ============================================================================
+  // 1. EVENT CALENDAR & 3D FLIP COUNTDOWN CLOCK (SYNCED ACROSS DEVICES)
+  // ============================================================================
+  let activeCalendarUid = currentProfileInfo().uid;
+  const initCalState = loadLocalCalendarState(activeCalendarUid);
+  let savedEvents = initCalState.events;
+  let activeEventId = initCalState.activeEventId;
+  let enabledUnits = initCalState.enabledUnits;
+  let calendarUpdatedAt = initCalState.updatedAt;
+  let calendarIsCustomLocal = initCalState.isCustomLocal;
   let calendarCursor = (() => {
     const act = savedEvents.find(e => e.id === activeEventId) || savedEvents[0];
     return act ? new Date(act.year, act.month - 1, 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   })();
+  let calSaveTimer = null;
+  let lastServerCalendarPullAt = 0;
 
   const countdownSection = element('section', 'home-countdown-panel');
   const countdownGrid = element('div', 'home-countdown-layout');
@@ -237,7 +650,14 @@ export function renderHome() {
   const clockEventTitle = element('h3', 'section-heading home-flip-event-name', '');
   const clockEventMeta = element('p', 'home-board-subtitle', '');
   clockTitleWrap.append(clockBadge, clockEventTitle, clockEventMeta);
-  clockHead.append(clockTitleWrap);
+
+  const calSyncRow = element('div', 'home-cal-sync-row');
+  const calSyncBadge = element('span', 'home-cal-sync-badge', currentProfileInfo().signedIn ? 'Đang kiểm tra đồng bộ…' : 'Lưu cục bộ trên máy');
+  const calSyncNowBtn = button(' Đồng bộ', 'focus-btn is-sm', () => { void pullCalendarFromServer(true); });
+  calSyncNowBtn.prepend(icon('refresh', 13));
+  calSyncNowBtn.title = 'Đồng bộ lịch sự kiện ngay với các thiết bị khác dùng cùng tài khoản';
+  calSyncRow.append(calSyncBadge, calSyncNowBtn);
+  clockHead.append(clockTitleWrap, calSyncRow);
 
   const eventPillsBar = element('div', 'home-event-pills');
   const unitBar = element('div', 'home-unit-filter-bar');
@@ -247,6 +667,168 @@ export function renderHome() {
 
   const flipCardsRow = element('div', 'flip-clock-grid');
   const previousFlipValues = {};
+
+  function setCalendarSyncLabel(text, state = '') {
+    calSyncBadge.textContent = text;
+    calSyncBadge.className = `home-cal-sync-badge${state ? ` is-${state}` : ''}`;
+  }
+
+  function applyCalendarStateToUI(nextState, { persistLocal = true } = {}) {
+    if (!nextState || !Array.isArray(nextState.events) || !nextState.events.length) return;
+    savedEvents = nextState.events;
+    activeEventId = savedEvents.some(e => e.id === nextState.activeEventId) ? nextState.activeEventId : savedEvents[0].id;
+    const validUnits = Array.isArray(nextState.enabledUnits)
+      ? COUNTDOWN_UNITS.filter(u => nextState.enabledUnits.includes(u))
+      : [];
+    enabledUnits = validUnits.length ? validUnits : [...COUNTDOWN_UNITS];
+    calendarUpdatedAt = Math.max(0, Math.floor(Number(nextState.updatedAt) || 0));
+    const act = savedEvents.find(e => e.id === activeEventId) || savedEvents[0];
+    if (act) {
+      calendarCursor = new Date(act.year, act.month - 1, 1);
+      dayInput.value = String(act.day);
+      monthInput.value = String(act.month);
+      yearInput.value = String(act.year);
+      hourInput.value = String(act.hour);
+      minInput.value = String(act.minute);
+    }
+    if (persistLocal) {
+      writeLocalCalendarState(activeCalendarUid, {
+        events: savedEvents,
+        activeEventId,
+        enabledUnits,
+        updatedAt: calendarUpdatedAt
+      });
+    }
+    rebuildUnitChips();
+    rebuildEventPills();
+    renderCalendarWidget();
+    updateFlipClockDom(true);
+  }
+
+  async function pushCalendarToServerNow() {
+    const user = auth?.currentUser;
+    if (!user || !alive) {
+      setCalendarSyncLabel('Lưu trên máy (đăng nhập để đồng bộ)', '');
+      return;
+    }
+    setCalendarSyncLabel('Đang đồng bộ lịch…', 'syncing');
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save-calendar',
+          events: savedEvents,
+          activeEventId,
+          enabledUnits,
+          updatedAt: calendarUpdatedAt || Date.now()
+        }),
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (data?.calendar && alive) {
+        calendarUpdatedAt = Number(data.calendar.updatedAt) || calendarUpdatedAt;
+        writeLocalCalendarState(user.uid, {
+          events: savedEvents,
+          activeEventId,
+          enabledUnits,
+          updatedAt: calendarUpdatedAt
+        });
+        AppStore.set('syncedCalendar', data.calendar);
+        setCalendarSyncLabel('Đã đồng bộ giữa các thiết bị', 'synced');
+      }
+    } catch {
+      if (alive) setCalendarSyncLabel('Đã lưu trên máy · chờ đồng bộ lại', 'warn');
+    }
+  }
+
+  function persistCalendarMutation() {
+    calendarUpdatedAt = Date.now();
+    calendarIsCustomLocal = true;
+    writeLocalCalendarState(activeCalendarUid, {
+      events: savedEvents,
+      activeEventId,
+      enabledUnits,
+      updatedAt: calendarUpdatedAt
+    });
+    if (!auth?.currentUser) {
+      setCalendarSyncLabel('Lưu cục bộ (đăng nhập để đồng bộ)', '');
+      return;
+    }
+    setCalendarSyncLabel('Đang lưu lên tài khoản…', 'syncing');
+    window.clearTimeout(calSaveTimer);
+    calSaveTimer = window.setTimeout(() => {
+      void pushCalendarToServerNow();
+    }, 350);
+  }
+
+  function reconcileWithServerCalendar(serverCalendar) {
+    const localSnapshot = {
+      events: savedEvents,
+      activeEventId,
+      enabledUnits,
+      updatedAt: calendarUpdatedAt
+    };
+    const merged = reconcileCalendarState(localSnapshot, serverCalendar);
+    if (merged.source === 'server' && merged.state) {
+      applyCalendarStateToUI(merged.state, { persistLocal: true });
+      setCalendarSyncLabel('Đã đồng bộ giữa các thiết bị', 'synced');
+    } else if (merged.source === 'local' && merged.shouldPush) {
+      if (calendarUpdatedAt > 0 || calendarIsCustomLocal) {
+        void pushCalendarToServerNow();
+      } else {
+        setCalendarSyncLabel('Sẵn sàng đồng bộ giữa các thiết bị', 'synced');
+      }
+    } else {
+      setCalendarSyncLabel('Sẵn sàng đồng bộ giữa các thiết bị', 'synced');
+    }
+  }
+
+  async function pullCalendarFromServer(manual = false) {
+    const user = auth?.currentUser;
+    if (!user || !alive) {
+      setCalendarSyncLabel('Lưu cục bộ trên máy', '');
+      return;
+    }
+    const now = Date.now();
+    if (!manual && now - lastServerCalendarPullAt < 10_000) return;
+    lastServerCalendarPullAt = now;
+    if (manual) {
+      calSyncNowBtn.disabled = true;
+      setCalendarSyncLabel('Đang đồng bộ lịch…', 'syncing');
+    }
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/profile', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !alive) throw new Error(data.error || 'Không đồng bộ được lịch.');
+      if (data.profile) {
+        const curUser = AppStore.get('user') || { uid: user.uid, email: user.email };
+        if (curUser.displayName !== data.profile.displayName || curUser.photoURL !== data.profile.photoURL) {
+          AppStore.set('user', {
+            ...curUser,
+            displayName: data.profile.displayName || curUser.displayName,
+            photoURL: typeof data.profile.photoURL === 'string' ? data.profile.photoURL : curUser.photoURL,
+            googleName: data.profile.googleName || curUser.googleName || user.displayName || '',
+            googlePhotoURL: data.profile.googlePhotoURL || curUser.googlePhotoURL || user.photoURL || ''
+          });
+        }
+      }
+      if ('calendar' in data) {
+        AppStore.set('syncedCalendar', data.calendar || null);
+        reconcileWithServerCalendar(data.calendar || null);
+      }
+    } catch {
+      if (alive) setCalendarSyncLabel('Chưa đồng bộ được · đang dùng bản lưu trên máy', 'warn');
+    } finally {
+      if (alive) calSyncNowBtn.disabled = false;
+    }
+  }
 
   function rebuildUnitChips() {
     unitChipsWrap.replaceChildren();
@@ -260,7 +842,7 @@ export function renderHome() {
           enabledUnits = isOn
             ? enabledUnits.filter(u => u !== unit)
             : COUNTDOWN_UNITS.filter(u => u === unit || enabledUnits.includes(u));
-          saveEnabledUnits(enabledUnits);
+          persistCalendarMutation();
           rebuildUnitChips();
           updateFlipClockDom(true);
         }
@@ -270,13 +852,13 @@ export function renderHome() {
     }
     const presetDaysBtn = button('Ngày·Giờ·Phút·Giây', 'home-unit-chip is-preset', () => {
       enabledUnits = ['days', 'hours', 'minutes', 'seconds'];
-      saveEnabledUnits(enabledUnits);
+      persistCalendarMutation();
       rebuildUnitChips();
       updateFlipClockDom(true);
     });
     const presetAllBtn = button('Đầy đủ', 'home-unit-chip is-preset', () => {
       enabledUnits = [...COUNTDOWN_UNITS];
-      saveEnabledUnits(enabledUnits);
+      persistCalendarMutation();
       rebuildUnitChips();
       updateFlipClockDom(true);
     });
@@ -289,8 +871,8 @@ export function renderHome() {
       const pill = element('div', `home-event-pill${ev.id === activeEventId ? ' is-active' : ''}`);
       const selectBtn = button(ev.title, 'home-event-pill-btn', () => {
         activeEventId = ev.id;
-        saveEventsToStorage(savedEvents, activeEventId);
         calendarCursor = new Date(ev.year, ev.month - 1, 1);
+        persistCalendarMutation();
         rebuildEventPills();
         renderCalendarWidget();
         updateFlipClockDom(true);
@@ -300,7 +882,7 @@ export function renderHome() {
         const delBtn = button('✕', 'home-event-pill-del', () => {
           savedEvents = savedEvents.filter(item => item.id !== ev.id);
           if (activeEventId === ev.id) activeEventId = savedEvents[0]?.id || '';
-          saveEventsToStorage(savedEvents, activeEventId);
+          persistCalendarMutation();
           rebuildEventPills();
           renderCalendarWidget();
           updateFlipClockDom(true);
@@ -445,11 +1027,11 @@ export function renderHome() {
       minute: mn,
       targetMs
     };
-    savedEvents = [created, ...savedEvents];
+    savedEvents = [created, ...savedEvents].slice(0, 30);
     activeEventId = created.id;
     nameInput.value = '';
     calendarCursor = new Date(y, m - 1, 1);
-    saveEventsToStorage(savedEvents, activeEventId);
+    persistCalendarMutation();
     rebuildEventPills();
     renderCalendarWidget();
     updateFlipClockDom(true);
@@ -485,7 +1067,7 @@ export function renderHome() {
           yearInput.value = String(y);
           if (matchedEvent) {
             activeEventId = matchedEvent.id;
-            saveEventsToStorage(savedEvents, activeEventId);
+            persistCalendarMutation();
             rebuildEventPills();
             updateFlipClockDom(true);
           }
@@ -512,7 +1094,7 @@ export function renderHome() {
   }, 1000);
 
   // ============================================================================
-  // 2. LEADERBOARD (TOP 3 + MY POSITION + FULL POPUP) & STREAK CELEBRATION
+  // 2. LEADERBOARD (AVATAR + NAME + TOP 3 + MY POSITION + FULL POPUP) & STREAK CELEBRATION
   // ============================================================================
   const boardPanel = element('section', 'home-leaderboard-panel');
   const boardHeader = element('div', 'home-board-header');
@@ -522,7 +1104,7 @@ export function renderHome() {
   boardTitle.append(boardIcon, element('div', '', ''));
   const boardSubtitle = element('p', 'home-board-subtitle', 'Giờ học & Rank tính theo 1 ngày · Chuỗi tính số ngày & tổng giờ học.');
   boardTitle.lastChild.append(element('h3', 'section-heading', 'Bảng xếp hạng'), boardSubtitle);
-  const refresh = button('Làm mới', 'focus-btn', () => loadBoard());
+  const refresh = button('Làm mới', 'focus-btn', () => loadBoard(true));
   boardHeader.append(boardTitle, refresh);
 
   const boardToolbar = element('div', 'home-board-toolbar');
@@ -559,9 +1141,11 @@ export function renderHome() {
       `home-board-row${rankNumber <= 3 ? ` top-${rankNumber}` : ''}${isCurrentUser ? ' is-me' : ''}`
     );
     const rank = element('span', 'home-board-rank', String(rankNumber));
+    const displayName = row.name || 'Người học';
+    const avatar = createAvatarNode(row.photoURL, displayName, 'home-board-avatar');
     const details = element('div', 'home-board-person');
     const dailyTitle = titleFor(Number(row.todaySeconds) || 0);
-    const nameLine = element('strong', '', `${row.name || 'Người học'}${isCurrentUser ? ' (Bạn)' : ''}`);
+    const nameLine = element('strong', '', `${displayName}${isCurrentUser ? ' (Bạn)' : ''}`);
     const subText = tabMode === 'streak'
       ? `Tổng ${fmt(row.totalSeconds)} · Kỷ lục ${row.bestStreak || row.streak || 1} ngày · Rank hôm nay: ${dailyTitle}`
       : `Rank hôm nay: ${dailyTitle}${row.streak ? ` · Chuỗi ${row.streak} ngày (Tổng ${fmt(row.totalSeconds)})` : ''}`;
@@ -569,7 +1153,7 @@ export function renderHome() {
     const metric = tabMode === 'streak'
       ? `${row.streak || 0} ngày · ${fmt(row.totalSeconds)}`
       : fmt(Number(row.todaySeconds) || 0);
-    line.append(rank, details, element('strong', 'home-board-time', metric));
+    line.append(rank, avatar, details, element('strong', 'home-board-time', metric));
     return line;
   }
 
@@ -630,8 +1214,8 @@ export function renderHome() {
   }
 
   function openStreakCelebrationModal(statsInput = {}) {
-    const user = auth?.currentUser;
-    const studentName = user?.displayName || 'Học viên HTVVM';
+    const info = currentProfileInfo();
+    const studentName = info.displayName || 'Học viên HTVVM';
     const streakDays = Math.max(0, Math.floor(Number(statsInput.streak) || 0));
     const milestoneDays = isStreakMilestone(streakDays)
       ? streakDays
@@ -664,7 +1248,7 @@ export function renderHome() {
 
     const captureStatus = element('p', 'streak-capture-status', '');
     const actionsRow = element('div', 'streak-celebration-actions');
-    const captureBtn = button('📸 Chụp màn hình kỷ niệm (Tải PNG)', 'primary-btn', async () => {
+    const captureBtn = button('Tải ảnh PNG chứng nhận mốc chuỗi', 'primary-btn', async () => {
       const canvas = renderCelebrationCanvasPng({
         studentName,
         streakDays: milestoneDays,
@@ -684,13 +1268,13 @@ export function renderHome() {
         canvas.toBlob(async (blob) => {
           if (blob && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            captureStatus.textContent = '✓ Đã tải ảnh PNG và chép vào Clipboard để bạn dán chia sẻ ngay!';
+            captureStatus.textContent = 'Đã tải ảnh PNG và chép vào Clipboard để bạn dán chia sẻ ngay.';
           } else {
-            captureStatus.textContent = '✓ Đã tải ảnh chụp màn hình chứng nhận (.png) về máy!';
+            captureStatus.textContent = 'Đã tải ảnh chứng nhận (.png) về máy.';
           }
         }, 'image/png');
       } catch {
-        captureStatus.textContent = '✓ Đã tải ảnh chụp màn hình chứng nhận (.png) về máy!';
+        captureStatus.textContent = 'Đã tải ảnh chứng nhận (.png) về máy.';
       }
     });
     const closeBtn = button('Đóng', 'focus-btn', () => overlay.remove());
@@ -703,14 +1287,56 @@ export function renderHome() {
   }
 
   let alive = true;
-  const unsubscribeUser = AppStore.subscribe('user', () => { if (alive) { loadBoard(); loadExamProgress(); } });
-  const unsubscribeStats = AppStore.subscribe('studyStats', (stats) => { if (alive && stats) paintMyBanner(stats); });
+  const onVisibilityRefresh = () => {
+    if (!alive || document.hidden || !auth?.currentUser) return;
+    void pullCalendarFromServer(false);
+  };
+  document.addEventListener('visibilitychange', onVisibilityRefresh);
+
+  const unsubscribeUser = AppStore.subscribe('user', (nextUser) => {
+    if (!alive) return;
+    paintProfileCard();
+    const nextUid = nextUser?.uid || '';
+    if (nextUid !== activeCalendarUid) {
+      activeCalendarUid = nextUid;
+      const freshLocal = loadLocalCalendarState(nextUid);
+      calendarIsCustomLocal = freshLocal.isCustomLocal;
+      applyCalendarStateToUI(freshLocal, { persistLocal: false });
+      lastServerCalendarPullAt = 0;
+      if (nextUid) {
+        const alreadySynced = AppStore.get('syncedCalendar');
+        if (alreadySynced) reconcileWithServerCalendar(alreadySynced);
+        void pullCalendarFromServer(false);
+      } else {
+        setCalendarSyncLabel('Lưu cục bộ trên máy', '');
+      }
+    }
+    loadBoard();
+    loadExamProgress();
+  });
+  const unsubscribeCalendar = AppStore.subscribe('syncedCalendar', (serverCal) => {
+    if (!alive || !auth?.currentUser) return;
+    reconcileWithServerCalendar(serverCal || null);
+  });
+  const unsubscribeStats = AppStore.subscribe('studyStats', (stats) => {
+    if (!alive || !stats) return;
+    paintMyBanner(stats);
+    paintStudyOverview(stats);
+  });
+  const unsubscribeFocus = subscribeFocus(() => {
+    if (alive) paintStudyOverview();
+  });
+
   const watcher = new MutationObserver(() => {
     if (!wrap.isConnected) {
       alive = false;
       window.clearInterval(flipTimerId);
+      window.clearTimeout(calSaveTimer);
+      document.removeEventListener('visibilitychange', onVisibilityRefresh);
       unsubscribeUser();
+      unsubscribeCalendar();
       unsubscribeStats();
+      unsubscribeFocus();
       watcher.disconnect();
     }
   });
@@ -753,7 +1379,7 @@ export function renderHome() {
         body: JSON.stringify({ action: 'sharing', enabled: shareToggle.checked }),
         cache: 'no-store'
       });
-      if (res.ok) await loadBoard();
+      if (res.ok) await loadBoard(true);
     } finally {
       if (alive) shareToggle.disabled = false;
     }
@@ -764,7 +1390,8 @@ export function renderHome() {
     boardFooterActions.replaceChildren();
     if (!cachedBoardData) return;
     const list = activeBoardTab === 'streak' ? (cachedBoardData.streakRows || []) : (cachedBoardData.rows || []);
-    const currentUid = auth?.currentUser?.uid || cachedBoardData.uid || '';
+    const info = currentProfileInfo();
+    const currentUid = info.uid || cachedBoardData.uid || '';
     const myStats = cachedBoardData.myStats || AppStore.get('studyStats') || {};
 
     if (!list.length) {
@@ -792,7 +1419,8 @@ export function renderHome() {
       const sep = element('div', 'home-board-my-divider', 'Vị trí của bạn (Chưa bật hiển thị công khai trên BXH)');
       const selfRowObj = {
         uid: currentUid,
-        name: auth?.currentUser?.displayName || 'Bạn',
+        name: cachedBoardData.myProfile?.displayName || info.displayName || 'Bạn',
+        photoURL: cachedBoardData.myProfile?.photoURL ?? info.photoURL ?? '',
         todaySeconds: Number(myStats.todaySeconds) || 0,
         totalSeconds: Number(myStats.totalSeconds) || 0,
         streak: Number(myStats.streak) || 0,
@@ -828,11 +1456,11 @@ export function renderHome() {
 
     myStreakBanner.hidden = false;
     const certBtn = button(
-      reachedMilestone ? `🎉 Mốc ${reachedMilestone} ngày` : '🎉 Xem mốc chuỗi',
+      reachedMilestone ? `Mốc ${reachedMilestone} ngày` : 'Xem mốc chuỗi',
       'focus-btn is-sm home-streak-cert-btn',
       () => openStreakCelebrationModal({ streak: studyStreak, totalSeconds: totalSec, todaySeconds: todaySec })
     );
-    certBtn.title = 'Mở màn hình chúc mừng cột mốc chuỗi học và chụp ảnh PNG kỷ niệm';
+    certBtn.title = 'Mở màn hình chúc mừng cột mốc chuỗi học và tải ảnh PNG kỷ niệm';
 
     myStreakBanner.replaceChildren(
       icon('flame', 15),
@@ -855,7 +1483,7 @@ export function renderHome() {
     }
   }
 
-  async function loadBoard() {
+  async function loadBoard(forceFresh = false) {
     if (!alive) return;
     refresh.disabled = true; refresh.textContent = 'Đang tải…';
     board.replaceChildren(element('p', 'focus-muted', 'Đang tải bảng xếp hạng…'));
@@ -872,7 +1500,8 @@ export function renderHome() {
       }
       shareToggle.disabled = false;
       const token = await user.getIdToken();
-      const response = await fetch('/api/leaderboards', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const url = forceFresh ? '/api/leaderboards?fresh=1' : '/api/leaderboards';
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
       if (!alive) return;
       if (!response.ok) throw new Error(data.error || 'Không tải được bảng xếp hạng.');
@@ -880,6 +1509,7 @@ export function renderHome() {
       const my = data.myStats || {};
       shareToggle.checked = Boolean(my.sharing);
       paintMyBanner(my);
+      paintStudyOverview(my);
       renderBoardRows();
     } catch (error) {
       if (alive) board.replaceChildren(element('p', 'home-board-empty', error.message || 'Không tải được bảng xếp hạng.'));
@@ -916,6 +1546,14 @@ export function renderHome() {
     } catch (error) {
       if (alive) examProgressBody.replaceChildren(element('p', 'home-board-empty', error.message || 'Không tải được tiến trình luyện thi.'));
     }
+  }
+
+  paintProfileCard();
+  paintStudyOverview();
+  if (auth?.currentUser) {
+    const cachedCal = AppStore.get('syncedCalendar');
+    if (cachedCal) reconcileWithServerCalendar(cachedCal);
+    void pullCalendarFromServer(false);
   }
   loadBoard();
   loadExamProgress();

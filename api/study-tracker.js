@@ -9,14 +9,31 @@ import {
   applyLoginStreak,
   summarizeStudyStats
 } from '../shared/study-core.js';
+import { isSafeAvatarUrl } from '../shared/user-sync.js';
 
-async function syncLeaderboardProjection(uid, state, fallbackName) {
+function effectiveDisplayName(cur, fallbackName) {
+  if (cur && cur.customDisplayName && typeof cur.displayName === 'string' && cur.displayName.trim()) {
+    return cur.displayName.trim().slice(0, 80);
+  }
+  return String(fallbackName || cur?.displayName || 'Người học').slice(0, 80);
+}
+
+function effectivePhotoUrl(cur, fallbackPhoto) {
+  if (cur && cur.customAvatar) {
+    return typeof cur.photoURL === 'string' && isSafeAvatarUrl(cur.photoURL) ? cur.photoURL : '';
+  }
+  const candidate = cur?.photoURL || fallbackPhoto || '';
+  return typeof candidate === 'string' && isSafeAvatarUrl(candidate) ? candidate : '';
+}
+
+async function syncLeaderboardProjection(uid, state, fallbackName, fallbackPhoto = '') {
   if (!uid || !state || typeof state !== 'object') return;
   const path = `leaderboard_public/${uid}`;
   try {
     if (state.sharing === true) {
       await rtdbPut(path, {
-        displayName: String(state.displayName || fallbackName || 'Người học').slice(0, 80),
+        displayName: effectiveDisplayName(state, fallbackName),
+        photoURL: effectivePhotoUrl(state, fallbackPhoto),
         sharing: true,
         totalMs: Math.max(0, Math.floor(Number(state.totalMs) || 0)),
         dayIndex: Number.isInteger(state.dayIndex) ? state.dayIndex : null,
@@ -53,11 +70,12 @@ export default async function handler(req, res) {
       let incremented = false;
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
-        const applied = applyLoginStreak(cur, Date.now(), user.name);
+        const name = effectiveDisplayName(cur, user.name);
+        const applied = applyLoginStreak(cur, Date.now(), name);
         incremented = applied.incremented;
-        return applied.state;
+        return { ...applied.state, photoURL: effectivePhotoUrl(cur, user.photoURL) };
       });
-      await syncLeaderboardProjection(user.uid, txRes.val, user.name);
+      await syncLeaderboardProjection(user.uid, txRes.val, user.name, user.photoURL);
       return res.json({ stats: summarizeStudyStats(txRes.val, Date.now()), incremented });
     }
 
@@ -66,14 +84,16 @@ export default async function handler(req, res) {
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
         const txNow = Date.now();
-        return applyHeartbeat(
+        const name = effectiveDisplayName(cur, user.name);
+        const applied = applyHeartbeat(
           { ...cur, session: { id: sessionId, lastPing: txNow } },
           txNow,
           sessionId,
-          user.name
+          name
         ).state;
+        return { ...applied, photoURL: effectivePhotoUrl(cur, user.photoURL) };
       });
-      await syncLeaderboardProjection(user.uid, txRes.val, user.name);
+      await syncLeaderboardProjection(user.uid, txRes.val, user.name, user.photoURL);
       return res.json({ sessionId, stats: summarizeStudyStats(txRes.val, Date.now()) });
     }
 
@@ -83,11 +103,14 @@ export default async function handler(req, res) {
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
         const txNow = Date.now();
-        const resumed = resumeHeartbeat(cur, txNow, id, user.name);
-        if (resumed.accepted) return resumed.state;
-        return applyHeartbeat({ ...cur, session: { id, lastPing: txNow } }, txNow, id, user.name).state;
+        const name = effectiveDisplayName(cur, user.name);
+        const resumed = resumeHeartbeat(cur, txNow, id, name);
+        const next = resumed.accepted
+          ? resumed.state
+          : applyHeartbeat({ ...cur, session: { id, lastPing: txNow } }, txNow, id, name).state;
+        return { ...next, photoURL: effectivePhotoUrl(cur, user.photoURL) };
       });
-      await syncLeaderboardProjection(user.uid, txRes.val, user.name);
+      await syncLeaderboardProjection(user.uid, txRes.val, user.name, user.photoURL);
       return res.json({ sessionId: id, stats: summarizeStudyStats(txRes.val, Date.now()), resumed: true });
     }
 
@@ -99,6 +122,7 @@ export default async function handler(req, res) {
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
         const txNow = Date.now();
+        const name = effectiveDisplayName(cur, user.name);
         if (cur.session && cur.session.id !== id && txNow - (Number(cur.session.lastPing) || 0) < SESSION_TTL_MS) {
           if (action === 'stop') return undefined;
           return abortTx('Phiên học đã được thay thế ở tab hoặc cửa sổ khác.', 409);
@@ -107,16 +131,16 @@ export default async function handler(req, res) {
           ? { ...cur, session: { id, lastPing: txNow } }
           : cur;
         const updated = (action === 'ping' && body.focusMode === true && Number.isFinite(focusAwayMs) && focusAwayMs > 0)
-          ? claimFocusAway(baseCur, txNow, id, user.name, focusAwayMs)
-          : applyHeartbeat(baseCur, txNow, id, user.name);
+          ? claimFocusAway(baseCur, txNow, id, name, focusAwayMs)
+          : applyHeartbeat(baseCur, txNow, id, name);
         if (!updated.accepted) return abortTx('Phiên học không hợp lệ hoặc đã thay đổi.', 409);
         addedMs = updated.added || 0;
-        const nextState = { ...updated.state };
+        const nextState = { ...updated.state, photoURL: effectivePhotoUrl(cur, user.photoURL) };
         if (action === 'stop') delete nextState.session;
         return nextState;
       });
       const finalState = txRes.val && typeof txRes.val === 'object' ? txRes.val : {};
-      await syncLeaderboardProjection(user.uid, finalState, user.name);
+      await syncLeaderboardProjection(user.uid, finalState, user.name, user.photoURL);
       return res.json({
         stats: summarizeStudyStats(finalState, Date.now()),
         awayAddedSeconds: Math.floor(addedMs / 1000)
@@ -127,9 +151,14 @@ export default async function handler(req, res) {
       assert(typeof body.enabled === 'boolean', 'Giá trị chia sẻ không hợp lệ.');
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
-        return { ...cur, sharing: body.enabled, displayName: user.name };
+        return {
+          ...cur,
+          sharing: body.enabled,
+          displayName: effectiveDisplayName(cur, user.name),
+          photoURL: effectivePhotoUrl(cur, user.photoURL)
+        };
       });
-      await syncLeaderboardProjection(user.uid, txRes.val, user.name);
+      await syncLeaderboardProjection(user.uid, txRes.val, user.name, user.photoURL);
       return res.json({ stats: summarizeStudyStats(txRes.val, Date.now()) });
     }
 
