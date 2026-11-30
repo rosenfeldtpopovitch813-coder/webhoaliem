@@ -2134,3 +2134,145 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
   .home-board-avatar{width:32px;height:32px}
   .home-cal-sync-row{margin-left:0}
 }
+
+/* Topbar Donate Button & VietQR Modal */
+.donate-topbar-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 14px;
+  border-radius:999px;
+  border:1px solid #f59e0b;
+  background:linear-gradient(135deg,#f59e0b,#d97706);
+  color:#fffbeb;
+  font-size:12.5px;
+  font-weight:800;
+  white-space:nowrap;
+  box-shadow:0 6px 18px -6px rgba(217,119,6,.55);
+  transition:transform 150ms cubic-bezier(.23,1,.32,1),box-shadow 150ms ease,filter 150ms ease;
+}
+.donate-topbar-btn:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){
+  .donate-topbar-btn:hover{filter:brightness(1.06);box-shadow:0 10px 22px -6px rgba(217,119,6,.68);transform:translateY(-1px)}
+}
+[data-theme="clay"] .donate-topbar-btn{
+  background:linear-gradient(135deg,#c26a19,#a6530d);
+  border-color:#9a4a09;
+  color:#fffaf5;
+  box-shadow:0 4px 12px -4px rgba(154,74,9,.38);
+}
+
+.donate-modal-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  background:rgba(2,6,23,.68);
+  backdrop-filter:blur(5px);
+  display:grid;
+  place-items:center;
+  padding:16px;
+}
+.donate-modal-dialog{
+  width:min(440px,100%);
+  max-height:92dvh;
+  border-radius:18px;
+  border:1px solid var(--stroke);
+  background:var(--panel);
+  color:var(--text);
+  box-shadow:var(--shadow-hover);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.donate-modal-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:14px 16px;
+  border-bottom:1px solid var(--stroke);
+  background:var(--panel-2);
+}
+.donate-modal-title-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+.donate-modal-icon{
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  background:color-mix(in srgb,#f59e0b 18%,var(--panel));
+  border:1px solid color-mix(in srgb,#f59e0b 45%,var(--stroke));
+  color:#d97706;
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+[data-theme="aurora"] .donate-modal-icon,[data-theme="midnight"] .donate-modal-icon{color:#fbbf24}
+.donate-modal-title{margin:0;font-size:15.5px;font-weight:800;color:var(--text)}
+.donate-modal-close{
+  padding:6px 11px;
+  border-radius:9px;
+  border:1px solid var(--stroke);
+  background:var(--panel);
+  color:var(--muted);
+  font-size:12px;
+  font-weight:700;
+}
+.donate-modal-close:hover{border-color:var(--accent);color:var(--text)}
+.donate-modal-body{
+  padding:16px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  display:grid;
+  gap:14px;
+  justify-items:center;
+}
+.donate-modal-message{
+  margin:0;
+  width:100%;
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid color-mix(in srgb,#f59e0b 35%,var(--stroke));
+  background:color-mix(in srgb,#f59e0b 8%,var(--panel-2));
+  color:var(--text);
+  font-size:13px;
+  line-height:1.6;
+  text-align:center;
+  font-weight:600;
+}
+.donate-qr-frame{
+  width:min(310px,100%);
+  padding:10px;
+  border-radius:14px;
+  background:#ffffff;
+  border:1px solid var(--stroke);
+  box-shadow:0 6px 18px -8px rgba(15,23,42,.22);
+}
+.donate-qr-image{display:block;width:100%;height:auto;border-radius:8px}
+.donate-bank-bar{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  padding:10px 12px;
+  border-radius:12px;
+  border:1px solid var(--stroke);
+  background:var(--panel-2);
+}
+.donate-bank-info{display:grid;gap:2px;min-width:0}
+.donate-bank-info strong{font-size:12.5px;font-weight:800;color:var(--text)}
+.donate-bank-acc{font-size:12px;color:var(--muted);font-weight:700}
+.donate-copy-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:7px 11px;
+  border-radius:9px;
+  border:1px solid var(--stroke);
+  background:var(--panel);
+  color:var(--text);
+  font-size:12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.donate-copy-btn:hover{border-color:var(--accent);color:var(--accent)}

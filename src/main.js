@@ -137,8 +137,11 @@ function createShell() {
     installApp.hidden = true;
   });
   installApp.hidden = true; installApp.id = 'install-app-btn';
-  const diagnosticsButton = makeButton('Chẩn đoán Firebase', 'firebase-diagnostics-btn', () => runFirebaseDiagnostics());
-  right.append(status, diagnosticsButton, installApp, select, account); topbar.append(left, right);
+  const donateButton = makeButton(' Ủng hộ', 'donate-topbar-btn', () => openDonateModal());
+  donateButton.id = 'donate-topbar-btn';
+  donateButton.prepend(icon('coffee', 15));
+  donateButton.title = 'Ủng hộ admin duy trì và phát triển HTVVM Studio';
+  right.append(status, donateButton, installApp, select, account); topbar.append(left, right);
   const notice = element('div', 'notice'); notice.id = 'notice'; notice.hidden = true;
   const main = element('main', 'main-content'); main.id = 'main-content';
   content.append(topbar, notice, main); shell.append(sidebar, expandEdgeBtn, backdrop, content); root.append(shell);
@@ -247,64 +250,76 @@ function drawEntryScreen() {
   root.append(screen);
 }
 
-async function runFirebaseDiagnostics() {
-  const overlay = element('div', 'firebase-diagnostic-backdrop');
-  const dialog = element('section', 'firebase-diagnostic-dialog');
-  dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-labelledby', 'firebase-diagnostic-title'); dialog.tabIndex = -1;
-  const heading = element('div', 'firebase-diagnostic-heading');
-  heading.append(element('h2', '', 'Chẩn đoán Firebase'), makeButton('Đóng', 'firebase-diagnostic-close', () => overlay.remove()));
-  const summary = element('p', 'firebase-diagnostic-summary', 'Đang kiểm tra cấu hình phía máy chủ…');
-  const results = element('div', 'firebase-diagnostic-results');
-  const steps = element('ol', 'firebase-diagnostic-steps');
-  dialog.append(heading, summary, results, steps); overlay.append(dialog);
-  overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
-  dialog.addEventListener('keydown', event => { if (event.key === 'Escape') overlay.remove(); });
-  root.append(overlay); dialog.focus();
-  try {
-    const token = auth?.currentUser ? await auth.currentUser.getIdToken().catch(() => '') : '';
-    if (!token) {
-      summary.textContent = 'Cần đăng nhập Google để chạy chẩn đoán Firebase.';
-      summary.classList.remove('is-ok');
-      results.append(element('p', 'firebase-diagnostic-hint', 'API chẩn đoán chỉ cho phép tài khoản đã đăng nhập (và quản trị viên khi đã cấu hình ADMIN_EMAILS).'));
-      return;
+function openDonateModal() {
+  const prevActive = document.activeElement;
+  const overlay = element('div', 'donate-modal-backdrop');
+  const dialog = element('section', 'donate-modal-dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'donate-modal-title');
+  dialog.tabIndex = -1;
+
+  const close = () => {
+    overlay.remove();
+    window.removeEventListener('keydown', onKeyDown);
+    if (prevActive && typeof prevActive.focus === 'function') prevActive.focus();
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') close();
+  };
+
+  const heading = element('div', 'donate-modal-head');
+  const titleWrap = element('div', 'donate-modal-title-wrap');
+  const badgeIcon = element('span', 'donate-modal-icon');
+  badgeIcon.append(icon('coffee', 18));
+  const titleEl = element('h2', 'donate-modal-title', 'Ủng hộ HTVVM Studio');
+  titleEl.id = 'donate-modal-title';
+  titleWrap.append(badgeIcon, titleEl);
+  const closeBtn = makeButton('Đóng ✕', 'donate-modal-close', close);
+  heading.append(titleWrap, closeBtn);
+
+  const body = element('div', 'donate-modal-body');
+  const message = element(
+    'p',
+    'donate-modal-message',
+    'Cảm ơn bạn đã sử dụng web, nếu thấy hay có thể ủng hộ admin bằng một cái bánh hay ly cà phê. Cảm ơn nhiều'
+  );
+
+  const qrFrame = element('div', 'donate-qr-frame');
+  const qrImg = document.createElement('img');
+  qrImg.src = '/images/donate-qr.jpg';
+  qrImg.alt = 'Mã VietQR Agribank ủng hộ admin — NGUYEN TRAN KHUONG — 8888966111649';
+  qrImg.className = 'donate-qr-image';
+  qrImg.loading = 'eager';
+  qrFrame.append(qrImg);
+
+  const bankBar = element('div', 'donate-bank-bar');
+  const bankInfo = element('div', 'donate-bank-info');
+  bankInfo.append(
+    element('strong', '', 'NGUYEN TRAN KHUONG'),
+    element('span', 'donate-bank-acc exu-tabular', 'Agribank · 8888966111649')
+  );
+  const copyAccBtn = makeButton(' Sao chép STK', 'donate-copy-btn', async () => {
+    try {
+      await navigator.clipboard.writeText('8888966111649');
+      copyAccBtn.textContent = '✓ Đã chép STK';
+      window.setTimeout(() => {
+        copyAccBtn.replaceChildren(icon('copy', 14), document.createTextNode(' Sao chép STK'));
+      }, 2200);
+    } catch {
+      copyAccBtn.textContent = 'STK: 8888966111649';
     }
-    const response = await fetch('/api/diagnostics/firebase', {
-      cache: 'no-store',
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 401) {
-      summary.textContent = data.error || 'Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại.';
-      return;
-    }
-    if (response.status === 403) {
-      summary.textContent = data.error || 'Chỉ quản trị viên mới có quyền chạy chẩn đoán hệ thống.';
-      results.append(element('p', 'firebase-diagnostic-hint', 'Quản trị viên có thể thêm email của mình vào biến môi trường ADMIN_EMAILS trên Vercel.'));
-      return;
-    }
-    if (response.status === 429) {
-      summary.textContent = data.error || 'Bạn gọi chẩn đoán quá nhiều lần. Vui lòng thử lại sau.';
-      return;
-    }
-    summary.textContent = data.ok ? 'Kết nối Realtime Database đã được xác minh.' : `Chẩn đoán chưa đạt. HTTP ${response.status}.`;
-    summary.classList.toggle('is-ok', Boolean(data.ok));
-    if (data.checks) {
-      for (const [key, check] of Object.entries(data.checks)) {
-        const line = element('div', `firebase-diagnostic-row ${(check?.ok === false) ? 'is-fail' : 'is-ok'}`);
-        const labelText = ({databaseUrl:'URL Realtime Database',adminCredentials:'Thông tin xác thực Firebase Admin',projectIds:'Project ID frontend/backend',databaseConnection:'Kết nối Realtime Database',authenticationAdmin:'Firebase Admin Authentication',frontend:'Biến Firebase frontend'})[key] || key;
-        line.append(element('strong', '', `${check?.ok === false ? '✕' : '✓'} ${labelText}`));
-        const detail = Object.entries(check || {}).filter(([field]) => !['ok'].includes(field)).map(([field, value]) => `${field}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`).join(' · ');
-        if (detail) line.append(element('small', '', detail));
-        results.append(line);
-      }
-    }
-    if (data.rootCauseHint) results.append(element('p', 'firebase-diagnostic-hint', data.rootCauseHint));
-    for (const text of (data.nextSteps || [])) steps.append(element('li', '', text));
-    if (!response.ok) AppStore.set('notice', 'Firebase cần được sửa cấu hình. Mở “Chẩn đoán Firebase” để xem chính xác biến nào thiếu hoặc sai.');
-  } catch (error) {
-    summary.textContent = `Không gọi được API chẩn đoán: ${error.message || 'Lỗi mạng'}`;
-    results.append(element('p', 'firebase-diagnostic-hint', 'Kiểm tra deployment có chứa api/diagnostics/firebase.js không; mở Vercel → Deployments → Functions Logs để xem lỗi serverless.'));
-  }
+  });
+  copyAccBtn.prepend(icon('copy', 14));
+  bankBar.append(bankInfo, copyAccBtn);
+
+  body.append(message, qrFrame, bankBar);
+  dialog.append(heading, body);
+  overlay.append(dialog);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  window.addEventListener('keydown', onKeyDown);
+  root.append(overlay);
+  dialog.focus();
 }
 
 function toggleSidebar() {
@@ -428,7 +443,7 @@ AppStore.subscribe('user', drawEntryScreen);
 AppStore.subscribe('authLoading', drawEntryScreen);
 AppStore.subscribe('notice', updateNotice);
 if (!firebaseReady) AppStore.set('notice', 'Chế độ xem thử: thêm các biến VITE_FIREBASE_* để bật đăng nhập.');
-else if (!databaseReady) AppStore.set('notice', 'Chưa cấu hình URL Realtime Database hợp lệ. Bấm “Chẩn đoán Firebase” để xem biến còn thiếu hoặc URL sai.');
+else if (!databaseReady) AppStore.set('notice', 'Chưa cấu hình URL Realtime Database hợp lệ.');
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); window.__htvvmInstallPrompt = event; if (frame?.installApp) frame.installApp.hidden = false; });
 window.addEventListener('appinstalled', () => { window.__htvvmInstallPrompt = null; if (frame?.installApp) frame.installApp.hidden = true; });
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('PWA worker registration failed:', error));
