@@ -2417,7 +2417,6 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
 .mm-node-content .katex{font-size:.94em}
 .mm-edge-label .katex{font-size:.92em}
 
-.mm-dir-tag{display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:color-mix(in srgb,var(--mm-branch-color,var(--accent)) 16%,transparent);color:var(--mm-branch-color,var(--accent))}
 .mm-node-mastery{position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
 
 /* Active Recall Mask */

@@ -93,12 +93,6 @@ function hexWithAlpha(hex, alpha = 0.16) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function getDirectionLabel(dir, layoutMode) {
-  const meta = DIRECTION_META[dir];
-  if (!meta) return dir;
-  return layoutMode === 'diagonal' ? meta.diagonalLabel : meta.label;
-}
-
 function isEditableTarget(target) {
   if (!target || typeof target.closest !== 'function') return false;
   return Boolean(target.closest('input, textarea, select, [contenteditable="true"], .mm-modal-backdrop'));
@@ -211,7 +205,7 @@ function buildOutlinePlainText(doc, { showEdgeLabels = true, showMastery = true 
   for (const sec of data.sections) {
     const secEdge = showEdgeLabels && sec.edgeLabel ? ` (${formatFormulaForCanvas(sec.edgeLabel)})` : '';
     const secMas = showMastery && sec.mastery !== 'none' && MASTERY_META[sec.mastery]?.short ? ` [${MASTERY_META[sec.mastery].short}]` : '';
-    lines.push(`${sec.roman}. Hướng ${sec.dirLabel}: ${formatFormulaForCanvas(sec.headingText)}${secEdge}${secMas}`);
+    lines.push(`${sec.roman}. ${formatFormulaForCanvas(sec.headingText)}${secEdge}${secMas}`);
     if (!sec.items.length) {
       lines.push('   (Chưa có nhánh con)');
     } else {
@@ -506,7 +500,7 @@ function renderOutlinePagesToCanvases(doc, { showEdgeLabels = true, showMastery 
   ops.push({ kind: 'doc-header', height: 92 });
 
   for (const sec of data.sections) {
-    const secTitle = `${sec.roman}. Hướng ${sec.dirLabel}: ${formatFormulaForCanvas(sec.headingText)}`;
+    const secTitle = `${sec.roman}. ${formatFormulaForCanvas(sec.headingText)}`;
     const secEdge = showEdgeLabels && sec.edgeLabel ? ` (${formatFormulaForCanvas(sec.edgeLabel)})` : '';
     const secMastery = showMastery && sec.mastery !== 'none' ? MASTERY_META[sec.mastery]?.short || '' : '';
     mCtx.font = '700 15.5px "Be Vietnam Pro", "Times New Roman", sans-serif';
@@ -957,7 +951,7 @@ export function mountMindMapTab(host) {
       soloFocusDir = selMeta && selMeta.node.direction !== 'center' ? selMeta.node.direction : 'right';
       commitMutation((cur) => applySoloFocus(cur, soloFocusDir));
       requestAnimationFrame(() => focusOnDirection(soloFocusDir));
-      showStatus(`Tiêu điểm: đang tập trung hướng ${getDirectionLabel(soloFocusDir, doc.layoutMode)}`);
+      showStatus(`Tiêu điểm: đang tập trung "${getBranchShortTitle(soloFocusDir)}"`);
     } else {
       commitMutation((cur) => ({
         ...cur,
@@ -968,12 +962,12 @@ export function mountMindMapTab(host) {
         }
       }));
       requestAnimationFrame(() => fitToView());
-      showStatus('Đã mở lại đủ 4 hướng');
+      showStatus('Đã mở lại đủ 4 nhánh chính');
     }
     syncToolbarState();
   });
-  soloBtn.append(icon('target', 14), element('span', '', 'Tiêu điểm 1 hướng'));
-  soloBtn.title = 'Tự động thu gọn 3 hướng kia để chỉ tập trung vào 1 hướng đang học';
+  soloBtn.append(icon('target', 14), element('span', '', 'Tiêu điểm 1 nhánh'));
+  soloBtn.title = 'Tự động thu gọn 3 nhánh kia để chỉ tập trung vào 1 nhánh đang học';
 
   const recallBtn = button('', 'mm-btn mm-btn--compact', () => {
     activeRecallMode = !activeRecallMode;
@@ -1322,6 +1316,13 @@ export function mountMindMapTab(host) {
   // TOOLBAR SYNC & CONTEXT STRIP
   // ============================================================================
 
+  function getBranchShortTitle(dir) {
+    const branch = (doc.root.children || []).find((b) => b.direction === dir);
+    const raw = formatFormulaForCanvas(branch?.text || '').replace(/\r?\n/g, ' ').trim();
+    if (!raw) return `Nhánh ${MINDMAP_DIRECTIONS.indexOf(dir) + 1}`;
+    return raw.length > 22 ? `${raw.slice(0, 21)}…` : raw;
+  }
+
   function syncToolbarState() {
     mapSelect.replaceChildren();
     for (const m of savedMaps) {
@@ -1365,7 +1366,7 @@ export function mountMindMapTab(host) {
       studyContextBar.hidden = false;
       if (soloFocusMode) {
         for (const dir of MINDMAP_DIRECTIONS) {
-          const b = button(getDirectionLabel(dir, doc.layoutMode), `mm-chip ${soloFocusDir === dir ? 'is-active' : ''}`, () => {
+          const b = button(getBranchShortTitle(dir), `mm-chip ${soloFocusDir === dir ? 'is-active' : ''}`, () => {
             soloFocusDir = dir;
             commitMutation((cur) => applySoloFocus(cur, dir));
             requestAnimationFrame(() => focusOnDirection(dir));
@@ -1599,10 +1600,6 @@ export function mountMindMapTab(host) {
         else el.classList.add('is-filter-dimmed');
       }
 
-      if (placed.depth === 1) {
-        el.append(element('span', 'mm-dir-tag', getDirectionLabel(placed.direction, doc.layoutMode)));
-      }
-
       if (!isRoot && node.mastery && node.mastery !== 'none') {
         const mDot = element('span', `mm-node-mastery mm-dot--${node.mastery}`);
         mDot.title = `Mức độ thuộc: ${MASTERY_META[node.mastery]?.label}`;
@@ -1651,7 +1648,7 @@ export function mountMindMapTab(host) {
           for (const [posClass, dirKey] of rootHandleSides) {
             const h = element('button', `mm-draw-handle mm-draw-handle--root-${posClass}`, '+');
             h.type = 'button';
-            h.title = `Bấm hoặc kéo để thêm nhánh hướng ${getDirectionLabel(dirKey, doc.layoutMode)}`;
+            h.title = `Bấm hoặc kéo để thêm nhánh vào "${getBranchShortTitle(dirKey)}"`;
             h.style.setProperty('--mm-branch-color', isDarkTheme() ? DIRECTION_META[dirKey].darkColor : DIRECTION_META[dirKey].color);
             h.addEventListener('pointerdown', (e) => {
               e.stopPropagation();
@@ -1853,7 +1850,7 @@ export function mountMindMapTab(host) {
     drawHintBadge.classList.toggle('is-ready', ready);
     drawHintBadge.textContent = ready
       ? (sourcePlaced.depth === 0
-          ? `Thả để tạo nhánh · ${getDirectionLabel(previewDir, doc.layoutMode)}`
+          ? `Thả để thêm vào: ${getBranchShortTitle(previewDir)}`
           : 'Thả để uốn thành nhánh con')
       : 'Kéo xa thêm chút nữa…';
   }
@@ -2220,7 +2217,7 @@ export function mountMindMapTab(host) {
     const titleWrap = element('div', 'mm-outline-title-wrap');
     titleWrap.append(
       element('h3', '', 'Đề cương ôn tập khổ A4'),
-      element('small', '', 'Tự động tổng hợp theo thứ tự: Trên → Phải → Dưới → Trái')
+      element('small', '', 'Tự động tổng hợp chuẩn in khổ A4 từ 4 nhánh chính của sơ đồ')
     );
     head.append(titleWrap, button('✕', 'mm-editor-close', closeModal));
 
@@ -2293,7 +2290,7 @@ export function mountMindMapTab(host) {
 
         const secHead = element('div', 'mm-sheet-sec-head');
         const secTitle = element('div', 'mm-sheet-sec-title');
-        secTitle.append(element('strong', 'mm-sheet-roman', `${sec.roman}. Hướng ${sec.dirLabel}: `));
+        secTitle.append(element('strong', 'mm-sheet-roman', `${sec.roman}. `));
         const hSpan = element('span', '');
         renderRichMathInto(hSpan, sec.headingText);
         secTitle.append(hSpan);
@@ -2311,7 +2308,7 @@ export function mountMindMapTab(host) {
         secEl.append(secHead);
 
         if (!sec.items.length) {
-          secEl.append(element('p', 'mm-sheet-empty', '(Chưa có nhánh con trong hướng này)'));
+          secEl.append(element('p', 'mm-sheet-empty', '(Chưa có nhánh con trong mục này)'));
         } else {
           const list = element('div', 'mm-sheet-items');
           for (const it of sec.items) {

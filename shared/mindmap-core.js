@@ -122,10 +122,10 @@ export function createEmptyMindMap(title = 'Sơ đồ tư duy mới', id = '') {
       isExpanded: true,
       style: { variant: 'box', color: '' },
       children: [
-        makeNode({ id: 'dir-top', text: 'Nhánh Trên · Khái niệm', direction: 'top', edgeLabel: '1' }),
-        makeNode({ id: 'dir-right', text: 'Nhánh Phải · Tính chất', direction: 'right', edgeLabel: '2' }),
-        makeNode({ id: 'dir-bottom', text: 'Nhánh Dưới · Ứng dụng', direction: 'bottom', edgeLabel: '3' }),
-        makeNode({ id: 'dir-left', text: 'Nhánh Trái · Bài tập mẫu', direction: 'left', edgeLabel: '4' })
+        makeNode({ id: 'dir-top', text: 'Ý chính 1 · Khái niệm', direction: 'top', edgeLabel: '1' }),
+        makeNode({ id: 'dir-right', text: 'Ý chính 2 · Tính chất', direction: 'right', edgeLabel: '2' }),
+        makeNode({ id: 'dir-bottom', text: 'Ý chính 3 · Ứng dụng', direction: 'bottom', edgeLabel: '3' }),
+        makeNode({ id: 'dir-left', text: 'Ý chính 4 · Ví dụ / Ghi chú', direction: 'left', edgeLabel: '4' })
       ]
     })
   };
@@ -345,7 +345,7 @@ export function sanitizeMindMapDocument(raw) {
     }
   }
 
-  const rootChildren = MINDMAP_DIRECTIONS.map((dir) => {
+  const rootChildren = MINDMAP_DIRECTIONS.map((dir, dirIdx) => {
     const rawBranch = byDir.get(dir);
     if (rawBranch) {
       const sanitized = sanitizeSubtree(rawBranch, dir, 1);
@@ -353,7 +353,7 @@ export function sanitizeMindMapDocument(raw) {
     }
     return makeNode({
       id: ensureUniqueId(`dir-${dir}`, dir),
-      text: `Nhánh ${DIRECTION_META[dir].label}`,
+      text: `Ý chính ${dirIdx + 1}`,
       direction: dir,
       isExpanded: true,
       style: { variant: 'inherit', color: DIRECTION_META[dir].color },
@@ -1132,13 +1132,12 @@ export function exportMindMapToOutline(doc) {
     return '';
   };
 
-  const renderBranch = (node, indentLevel) => {
+  const renderBranch = (node, indentLevel, romanLabel = '') => {
     const text = String(node.text || '').replace(/\r?\n/g, ' · ').trim();
     const edge = node.edgeLabel ? ` *(${node.edgeLabel})*` : '';
     const tag = masteryTag(node.mastery);
     if (indentLevel === 0) {
-      const dirLabel = DIRECTION_META[node.direction]?.label || node.direction;
-      lines.push(`## ${dirLabel}: ${text}${edge}${tag}`);
+      lines.push(`## ${romanLabel}. ${text}${edge}${tag}`);
     } else {
       const pad = '  '.repeat(indentLevel - 1);
       lines.push(`${pad}- ${text}${edge}${tag}`);
@@ -1153,9 +1152,9 @@ export function exportMindMapToOutline(doc) {
     .map((dir) => (doc?.root?.children || []).find((c) => c.direction === dir))
     .filter(Boolean);
 
-  for (const branch of ordered) {
-    renderBranch(branch, 0);
-  }
+  ordered.forEach((branch, idx) => {
+    renderBranch(branch, 0, ROMAN_NUMERALS[idx] || String(idx + 1));
+  });
 
   return lines.join('\n').trim() + '\n';
 }
@@ -1381,7 +1380,7 @@ export function buildMindMapOutlineDocxBytes(doc, { showEdgeLabels = true, showM
 
   for (const sec of data.sections) {
     const hex = (sec.color || '#0284c7').replace(/^#/, '').toUpperCase();
-    const secPrefix = `${sec.roman}. Hướng ${sec.dirLabel}: `;
+    const secPrefix = `${sec.roman}. `;
     const secEdge = showEdgeLabels && sec.edgeLabel ? richTextToWordRuns(`  (${sec.edgeLabel})`, { italic: true, colorHex: '475569', sizePt: 11.5 }) : '';
     body.push(
       `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="4" w:color="${hex}"/></w:pBdr><w:spacing w:before="220" w:after="100"/></w:pPr>${makeWordRun(secPrefix, { bold: true, colorHex: hex, sizePt: 13.5 })}${richTextToWordRuns(sec.headingText, { bold: true, colorHex: '0F172A', sizePt: 13.5 })}${secEdge}${masteryRun(sec.mastery, 11)}</w:p>`
