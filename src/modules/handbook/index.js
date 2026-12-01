@@ -4,12 +4,40 @@ import { element, button } from '../../core/dom.js';
 
 export function renderHandbook() {
   const root = element('div', 'handbook-root'), hero = element('div', 'hero exam-hero');
-  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học & Máy vẽ đồ thị'), element('p', 'hero-subtitle', 'Tra cứu đủ 118 nguyên tố, xem mô hình nguyên tử và ảnh mẫu thực tế, tra phổ hồng ngoại IR và vẽ nhiều hàm số với trục tùy chỉnh.'));
+  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học, Đồ thị & Sơ đồ tư duy'), element('p', 'hero-subtitle', 'Tra cứu đủ 118 nguyên tố, xem mô hình nguyên tử và ảnh mẫu thực tế, tra phổ hồng ngoại IR, vẽ nhiều hàm số và xây sơ đồ tư duy 4 hướng hỗ trợ công thức Toán–Lý–Hóa.'));
   const tabs = element('div', 'exam-tabs'), panel = element('section', 'exam-panel'); root.append(hero, tabs, panel);
-  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['graph', 'Máy vẽ đồ thị']];
+  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['graph', 'Máy vẽ đồ thị'], ['mindmap', 'Sơ đồ tư duy']];
   let elementModal = null;
+  let mindmapCleanup = null;
+  let activeTabSeq = 0;
   for (const [id, name] of names) tabs.append(button(name, 'exam-tab', () => show(id)));
-  function show(name) { if (elementModal) { elementModal.remove(); elementModal = null; } panel.replaceChildren(); if (name === 'element') elementTab(); if (name === 'ir') irTab(); if (name === 'graph') graphTab(); for (const b of tabs.children) b.classList.toggle('selected', b.textContent === names.find(x => x[0] === name)[1]); }
+  function show(name) {
+    activeTabSeq += 1;
+    const seq = activeTabSeq;
+    if (mindmapCleanup) { mindmapCleanup(); mindmapCleanup = null; }
+    if (elementModal) { elementModal.remove(); elementModal = null; }
+    panel.classList.toggle('handbook-panel--mindmap', name === 'mindmap');
+    panel.replaceChildren();
+    if (name === 'element') elementTab();
+    if (name === 'ir') irTab();
+    if (name === 'graph') graphTab();
+    if (name === 'mindmap') mindmapTab(seq);
+    for (const b of tabs.children) b.classList.toggle('selected', b.textContent === names.find(x => x[0] === name)[1]);
+  }
+
+  async function mindmapTab(seq) {
+    const loading = element('div', 'route-loading', 'Đang khởi tạo không gian Sơ đồ tư duy 4 hướng…');
+    panel.append(loading);
+    try {
+      const { mountMindMapTab } = await import('./mindmap.js');
+      if (seq !== activeTabSeq) return;
+      const instance = mountMindMapTab(panel);
+      mindmapCleanup = instance.cleanup;
+    } catch (err) {
+      if (seq !== activeTabSeq) return;
+      panel.replaceChildren(element('p', 'exam-error', `Không tải được Sơ đồ tư duy: ${err?.message || err}`));
+    }
+  }
 
   function elementTab() {
     panel.append(element('h2', 'exam-heading', 'Bảng tuần hoàn 118 nguyên tố'));
