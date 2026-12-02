@@ -135,13 +135,13 @@ export function createDefaultMindMap() {
   return {
     version: 1,
     id: 'mm-default-este',
-    title: 'Ôn tập Hóa 12 — Este & Lipit',
+    title: 'Ôn tập Hóa 12 — Ester & Lipid',
     layoutMode: 'cross',
     branchStyle: 'box',
     updatedAt: Date.now(),
     root: makeNode({
       id: 'root',
-      text: 'ESTE – LIPIT\n$R\\text{COOR}\'$',
+      text: 'ESTER – LIPID\n$R\\text{COOR}\'$',
       direction: 'center',
       isExpanded: true,
       style: { variant: 'box', color: '' },
@@ -155,14 +155,14 @@ export function createDefaultMindMap() {
           children: [
             makeNode({
               id: 'top-1',
-              text: 'Este no, đơn, hở: $\\text{C}_n\\text{H}_{2n}\\text{O}_2$ ($n \\ge 2$)',
+              text: 'Ester no, đơn chức, mạch hở: $\\text{C}_n\\text{H}_{2n}\\text{O}_2$ ($n \\ge 2$)',
               direction: 'top',
               edgeLabel: 'CTPT',
               mastery: 'green'
             }),
             makeNode({
               id: 'top-2',
-              text: 'Tên: gốc $R\'$ + gốc axit $R\\text{COO}$ (đuôi "at")',
+              text: 'Tên IUPAC: gốc $R\'$ + gốc acid $R\\text{COO}$ (đuôi "-ate")',
               direction: 'top',
               edgeLabel: 'Đọc tên',
               mastery: 'yellow'
@@ -178,21 +178,21 @@ export function createDefaultMindMap() {
           children: [
             makeNode({
               id: 'right-1',
-              text: 'Thủy phân axit (thuận nghịch):\n$\\ce{RCOOR\' + H2O <=>[H^+,\\, t^\\circ] RCOOH + R\'OH}$',
+              text: 'Thủy phân trong môi trường acid (thuận nghịch):\n$\\ce{RCOOR\' + H2O <=>[H^+,\\, t^\\circ] RCOOH + R\'OH}$',
               direction: 'right',
               edgeLabel: '$H^+,\\, t^\\circ$',
               mastery: 'yellow'
             }),
             makeNode({
               id: 'right-2',
-              text: 'Xà phòng hóa (một chiều):\n$\\ce{RCOOR\' + NaOH ->[t^\\circ] RCOONa + R\'OH}$',
+              text: 'Xà phòng hóa trong môi trường base (một chiều):\n$\\ce{RCOOR\' + NaOH ->[t^\\circ] RCOONa + R\'OH}$',
               direction: 'right',
-              edgeLabel: 'Kiềm',
+              edgeLabel: 'Base',
               mastery: 'green'
             }),
             makeNode({
               id: 'right-3',
-              text: 'Este của phenol tác dụng với $\\ce{NaOH}$ theo tỉ lệ $1:2$',
+              text: 'Ester của phenol tác dụng với $\\ce{NaOH}$ theo tỉ lệ $1:2$',
               direction: 'right',
               edgeLabel: 'Hay bẫy',
               mastery: 'red'
@@ -208,14 +208,14 @@ export function createDefaultMindMap() {
           children: [
             makeNode({
               id: 'bot-1',
-              text: 'Phản ứng este hóa:\n$\\ce{CH3COOH + C2H5OH <=>[\\text{H}_2\\text{SO}_4\\text{ đặc, } t^\\circ] CH3COOC2H5 + H2O}$',
+              text: 'Phản ứng ester hóa:\n$\\ce{CH3COOH + C2H5OH <=>[\\text{H}_2\\text{SO}_4\\text{ đặc, } t^\\circ] CH3COOC2H5 + H2O}$',
               direction: 'bottom',
               edgeLabel: 'Điều chế',
               mastery: 'yellow'
             }),
             makeNode({
               id: 'bot-2',
-              text: 'Ít tan trong nước, nhẹ hơn nước, $t^\\circ_s$ thấp hơn axit & ancol',
+              text: 'Ít tan trong nước, nhẹ hơn nước, $t^\\circ_s$ thấp hơn acid & alcohol',
               direction: 'bottom',
               edgeLabel: 'Không có liên kết H',
               mastery: 'green'
@@ -224,21 +224,21 @@ export function createDefaultMindMap() {
         }),
         makeNode({
           id: 'dir-left',
-          text: 'Chất béo (Lipit)',
+          text: 'Chất béo (Lipid)',
           direction: 'left',
-          edgeLabel: 'Trieste',
+          edgeLabel: 'Triester',
           mastery: 'red',
           children: [
             makeNode({
               id: 'left-1',
-              text: 'Trieste của glixerol $\\ce{C3H5(OH)3}$ với axit béo',
+              text: 'Triester của glycerol $\\ce{C3H5(OH)3}$ với acid béo',
               direction: 'left',
               edgeLabel: 'Cấu tạo',
               mastery: 'green'
             }),
             makeNode({
               id: 'left-2',
-              text: 'Hiđro hóa chất béo lỏng $\\xrightarrow{\\text{Ni, } t^\\circ}$ chất béo rắn',
+              text: 'Hydrogen hóa chất béo lỏng $\\xrightarrow{\\text{Ni, } t^\\circ}$ chất béo rắn',
               direction: 'left',
               edgeLabel: '+ H₂',
               mastery: 'red'

@@ -4,9 +4,9 @@ import { element, button } from '../../core/dom.js';
 
 export function renderHandbook() {
   const root = element('div', 'handbook-root'), hero = element('div', 'hero exam-hero');
-  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học, Đồ thị & Sơ đồ tư duy'), element('p', 'hero-subtitle', 'Tra cứu đủ 118 nguyên tố, xem mô hình nguyên tử và ảnh mẫu thực tế, tra phổ hồng ngoại IR, vẽ nhiều hàm số và xây sơ đồ tư duy 4 hướng hỗ trợ công thức Toán–Lý–Hóa.'));
+  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học, Hóa học IUPAC & Sơ đồ tư duy'), element('p', 'hero-subtitle', 'Tra cứu đủ 118 nguyên tố IUPAC, phổ hồng ngoại IR, cân bằng phương trình & tính phân tử khối chuẩn GDPT 2018, vẽ đồ thị hàm số và xây sơ đồ tư duy 4 hướng.'));
   const tabs = element('div', 'exam-tabs'), panel = element('section', 'exam-panel'); root.append(hero, tabs, panel);
-  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['graph', 'Máy vẽ đồ thị'], ['mindmap', 'Sơ đồ tư duy']];
+  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['chem-calc', 'Máy tính Hóa học'], ['graph', 'Máy vẽ đồ thị'], ['mindmap', 'Sơ đồ tư duy']];
   let elementModal = null;
   let mindmapCleanup = null;
   let activeTabSeq = 0;
@@ -20,9 +20,23 @@ export function renderHandbook() {
     panel.replaceChildren();
     if (name === 'element') elementTab();
     if (name === 'ir') irTab();
+    if (name === 'chem-calc') chemCalcTab(seq);
     if (name === 'graph') graphTab();
     if (name === 'mindmap') mindmapTab(seq);
     for (const b of tabs.children) b.classList.toggle('selected', b.textContent === names.find(x => x[0] === name)[1]);
+  }
+
+  async function chemCalcTab(seq) {
+    const loading = element('div', 'route-loading', 'Đang mở Máy tính Hóa học chuẩn GDPT 2018…');
+    panel.append(loading);
+    try {
+      const { mountChemCalcTab } = await import('./chem-calc.js');
+      if (seq !== activeTabSeq) return;
+      mountChemCalcTab(panel);
+    } catch (err) {
+      if (seq !== activeTabSeq) return;
+      panel.replaceChildren(element('p', 'exam-error', `Không tải được Máy tính Hóa học: ${err?.message || err}`));
+    }
   }
 
   async function mindmapTab(seq) {
