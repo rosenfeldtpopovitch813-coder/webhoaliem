@@ -429,7 +429,7 @@ export function renderHome() {
     if (info.signedIn) {
       profileNameEl.textContent = info.displayName;
       profileMetaEl.textContent = info.email
-        ? `${info.email} · Tên & ảnh dùng chung cho Bảng xếp hạng`
+        ? `${info.email} · `
         : '';
       editProfileBtn.disabled = false;
       editProfileBtn.hidden = false;
