@@ -21,13 +21,13 @@ import {
 } from '../../../shared/user-sync.js';
 
 const modules = [
-  ['exam-paper', 'Soạn đề', 'Gõ đề trực tiếp, tùy chỉnh phông chữ, màu sắc, công thức Toán/Hóa, xuất .docx & PDF', '/exam-paper'],
+  ['exam-paper', 'Soạn đề', 'Gõ đề trực tiếp, công thức chuẩn hoá, xuất .docx & PDF', '/exam-paper'],
   ['whiteboard', 'Bảng vẽ Mực', 'Bảng viết tay, dựng hình không gian, vẽ đồ thị và ghi chú lên PDF', '/whiteboard'],
-  ['exam-room', 'Phòng thi trực tuyến', 'Đề bên trái, phiếu OMR bên phải, chấm điểm tự động', '/exam'],
+  ['exam-room', 'Phòng thi trực tuyến', 'Tạo đề chỉ với file word, chấm điểm tự động', '/exam'],
   ['arena', 'Đấu trường học tập', 'Đối kháng theo vòng, ôn Tiếng Anh, Ai là Triệu Phú và Đấu trường 100', '/arena'],
-  ['flask', 'Mô hình thí nghiệm', 'Chọn môn học, xem cơ sở lý thuyết 6 mục và thực hành mô phỏng 3D tương tác', '/experiments'],
-  ['handbook', 'Sổ tay học tập', 'Bảng tuần hoàn, phổ IR và vẽ đồ thị hàm số', '/handbook'],
-  ['focus', 'Góc tập trung', 'Đồng hồ Pomodoro, thống kê giờ học và nhạc tập trung', '/focus'],
+  ['flask', 'Mô hình thí nghiệm', 'Chọn môn học, xem cơ sở lý thuyết và thực hành mô phỏng 3D tương tác', '/experiments'],
+  ['handbook', 'Sổ tay học tập', 'Bảng tuần hoàn, phổ IR, sơ đồ tư duy và vẽ đồ thị hàm số', '/handbook'],
+  ['focus', 'Góc tập trung', 'Đồng hồ, thống kê giờ học và nhạc tập trung', '/focus'],
   ['library', 'Thư viện học liệu', 'Kho tài liệu, đề cương và bài giảng chọn lọc', '/library'],
   ['admissions', 'Nguyện vọng', 'So sánh tổ hợp và tính điểm xét tuyển đại học', '/admissions']
 ];
@@ -430,7 +430,7 @@ export function renderHome() {
       profileNameEl.textContent = info.displayName;
       profileMetaEl.textContent = info.email
         ? `${info.email} · Tên & ảnh dùng chung cho Bảng xếp hạng`
-        : 'Tên & ảnh đại diện dùng chung cho Bảng xếp hạng';
+        : '';
       editProfileBtn.disabled = false;
       editProfileBtn.hidden = false;
     } else {
