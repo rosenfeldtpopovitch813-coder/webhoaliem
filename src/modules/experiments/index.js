@@ -1,23 +1,28 @@
 import katex from 'katex';
 import { element, button } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { EXPERIMENT_SUBJECTS, EXPERIMENTS } from './experiments-data.js';
+import { EXPERIMENT_SUBJECTS, EXPERIMENTS, BATTERY_COMPARISON_ROWS } from './experiments-data.js';
 import { mountBrownian3D } from './brownian-3d.js';
+import { mountElectrochemSim } from './electrochem-sim-view.js';
 
-// Safe inline KaTeX text renderer ($...$) without interpolating raw HTML
+// Safe inline KaTeX ($...$) + **bold** renderer without interpolating raw HTML
 function appendRichText(parent, text) {
-  const parts = String(text || '').split(/(\$[^$]+\$)/g);
+  const parts = String(text || '').split(/(\$[^$]+\$|\*\*[^*]+\*\*)/g);
   for (const part of parts) {
     if (!part) continue;
     if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
       const span = document.createElement('span');
       span.className = 'exp-math';
       try {
-        span.innerHTML = katex.renderToString(part.slice(1, -1), { throwOnError: false });
+        span.innerHTML = katex.renderToString(part.slice(1, -1), { throwOnError: false, trust: false, strict: 'ignore' });
       } catch {
         span.textContent = part.slice(1, -1);
       }
       parent.append(span);
+    } else if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      const strong = document.createElement('strong');
+      strong.textContent = part.slice(2, -2);
+      parent.append(strong);
     } else {
       parent.append(document.createTextNode(part));
     }
@@ -28,6 +33,12 @@ function richParagraph(className, text) {
   const p = element('p', className);
   appendRichText(p, text);
   return p;
+}
+
+function richHeading(tag, className, text) {
+  const el = element(tag, className);
+  appendRichText(el, text);
+  return el;
 }
 
 export function renderExperiments() {
@@ -87,7 +98,7 @@ export function renderExperiments() {
         element('span', 'exam-card-pill is-doc', ex.subjectLabel),
         element('span', 'exam-card-pill', ex.grade)
       );
-      if (ex.has3D) badges.append(element('span', 'exam-card-pill is-done', 'Mô phỏng 3D tương tác'));
+      if (ex.has3D) badges.append(element('span', 'exam-card-pill is-done', ex.simBadge || 'Mô phỏng 3D tương tác'));
 
       const openBtn = button('Mở mô hình thí nghiệm', 'primary-btn', () => showExperimentDetail(ex));
       openBtn.prepend(icon('flask', 15));
@@ -95,7 +106,7 @@ export function renderExperiments() {
       card.append(
         badges,
         element('h3', 'exp-card-title', ex.title),
-        element('p', 'exp-card-desc', ex.shortDesc),
+        richParagraph('exp-card-desc', ex.shortDesc),
         openBtn
       );
       grid.append(card);
@@ -121,16 +132,31 @@ export function renderExperiments() {
     const backBtn = button('← Danh sách mô hình', 'exam-tab', showCatalog);
     detailHead.append(titleCol, backBtn);
 
-    // Quick section jump bar for teachers
+    // Quick switcher between sibling electrochemical battery models
+    let siblingBar = null;
+    if (String(ex.simKind || '').startsWith('electrochem-')) {
+      const batteries = EXPERIMENTS.filter((item) => String(item.simKind || '').startsWith('electrochem-'));
+      if (batteries.length > 1) {
+        siblingBar = element('div', 'exp-sibling-bar');
+        siblingBar.append(element('span', 'exp-sibling-label', 'Chuyển nhanh mô hình pin:'));
+        for (const item of batteries) {
+          const shortTitle = item.title.split(' (')[0];
+          const b = button(shortTitle, `exam-tab${item.id === ex.id ? ' selected' : ''}`, () => showExperimentDetail(item));
+          siblingBar.append(b);
+        }
+      }
+    }
+
+    // Quick section jump bar for teachers & students
     const jumpBar = element('div', 'exam-tabs exp-jump-bar');
     const sections = [
-      ['sim', 'Mô phỏng 3D'],
+      ['sim', ex.simKind === 'brownian' ? 'Mô phỏng 3D' : 'Mô phỏng tương tác'],
       ['history', '1. Bối cảnh lịch sử'],
-      ['setup', '2. Bố trí thí nghiệm'],
+      ['setup', '2. Bố trí / Cấu tạo'],
       ['procedure', '3. Tiến trình'],
       ['observations', '4. Kết quả quan sát'],
       ['explanation', '5. Giải thích'],
-      ['conclusion', '6. Ý nghĩa & Kết luận']
+      ['conclusion', '6. Ưu/Hạn chế & Kết luận']
     ];
     for (const [sid, label] of sections) {
       jumpBar.append(button(label, 'exam-tab', () => {
@@ -138,12 +164,15 @@ export function renderExperiments() {
       }));
     }
 
-    // 3D Interactive Lab Section
+    // Interactive Lab Section
     const simHost = element('div', 'exp-sim-host');
     simHost.id = 'exp-sec-sim';
     let simApi = null;
     if (ex.simKind === 'brownian') {
       simApi = mountBrownian3D(simHost);
+      activeCleanup = simApi.cleanup;
+    } else if (String(ex.simKind || '').startsWith('electrochem-')) {
+      simApi = mountElectrochemSim(simHost, ex.simKind.replace('electrochem-', ''));
       activeCleanup = simApi.cleanup;
     }
 
@@ -175,12 +204,12 @@ export function renderExperiments() {
     const setupGrid = element('div', 'exp-item-grid');
     for (const it of ex.setup.items) {
       const box = element('div', 'exp-info-card');
-      box.append(element('strong', '', it.name), richParagraph('exp-card-text', it.detail));
+      box.append(richHeading('strong', '', it.name), richParagraph('exp-card-text', it.detail));
       setupGrid.append(box);
     }
     secSetup.append(setupGrid);
 
-    // 3. Tiến trình thí nghiệm (interactive step buttons synced with 3D model)
+    // 3. Tiến trình thí nghiệm (interactive step buttons synced with simulator)
     const secProc = element('section', 'exam-panel exp-section');
     secProc.id = 'exp-sec-procedure';
     secProc.append(element('h3', 'exam-heading', `3. ${ex.procedure.title}`));
@@ -189,7 +218,7 @@ export function renderExperiments() {
       const row = element('article', 'exp-step-card');
       const num = element('span', 'exp-step-num', String(st.step));
       const content = element('div', 'exp-step-body');
-      content.append(element('strong', '', st.heading), richParagraph('exp-card-text', st.detail));
+      content.append(richHeading('strong', '', st.heading), richParagraph('exp-card-text', st.detail));
       if (st.presetPatch && simApi) {
         const applyBtn = button(st.actionLabel || 'Mô phỏng bước này', 'focus-btn is-sm', () => {
           simApi.applyStepPreset(st.presetPatch);
@@ -208,7 +237,7 @@ export function renderExperiments() {
     const obsGrid = element('div', 'exp-item-grid');
     for (const ob of ex.observations.items) {
       const box = element('div', 'exp-info-card');
-      box.append(element('strong', '', ob.label), richParagraph('exp-card-text', ob.text));
+      box.append(richHeading('strong', '', ob.label), richParagraph('exp-card-text', ob.text));
       obsGrid.append(box);
     }
     secObs.append(obsGrid);
@@ -225,7 +254,7 @@ export function renderExperiments() {
     }
     secExp.append(expList);
 
-    // 6. Ý nghĩa và kết luận
+    // 6. Ý nghĩa, Ưu điểm – Hạn chế và Kết luận
     const secConc = element('section', 'exam-panel exp-section');
     secConc.id = 'exp-sec-conclusion';
     secConc.append(element('h3', 'exam-heading', `6. ${ex.conclusion.title}`));
@@ -235,14 +264,76 @@ export function renderExperiments() {
       appendRichText(li, c);
       concList.append(li);
     }
+    secConc.append(concList);
+
+    if (Array.isArray(ex.conclusion.pros) && Array.isArray(ex.conclusion.cons)) {
+      const proConGrid = element('div', 'exp-procon-grid');
+
+      const prosCard = element('div', 'exp-procon-card is-pro');
+      prosCard.append(element('strong', 'exp-procon-title', '✓ Ưu điểm nổi bật (Trọng tâm ôn thi)'));
+      const proUl = element('ul', 'exp-bullet-list');
+      for (const item of ex.conclusion.pros) {
+        const li = element('li', '');
+        appendRichText(li, item);
+        proUl.append(li);
+      }
+      prosCard.append(proUl);
+
+      const consCard = element('div', 'exp-procon-card is-con');
+      consCard.append(element('strong', 'exp-procon-title', '✕ Hạn chế / Nhược điểm (Hay hỏi trắc nghiệm)'));
+      const conUl = element('ul', 'exp-bullet-list');
+      for (const item of ex.conclusion.cons) {
+        const li = element('li', '');
+        appendRichText(li, item);
+        conUl.append(li);
+      }
+      consCard.append(conUl);
+
+      proConGrid.append(prosCard, consCard);
+      secConc.append(proConGrid);
+    }
+
+    if (ex.conclusion.showComparisonTable) {
+      const cmpBox = element('div', 'exp-cmp-wrap');
+      cmpBox.append(element('strong', 'exp-cmp-title', 'Bảng so sánh nhanh 5 loại pin điện hóa (Chuẩn Hóa học 12 GDPT 2018)'));
+      const scroller = element('div', 'cc-table-wrap');
+      const tbl = document.createElement('table');
+      tbl.className = 'cc-table exp-cmp-table';
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      for (const h of ['Loại pin', 'Sức điện động', 'Khả năng sạc', 'Ưu điểm chính', 'Hạn chế hay ra thi']) {
+        hr.append(element('th', '', h));
+      }
+      thead.append(hr);
+      const tbody = document.createElement('tbody');
+      const activePrefix = ex.title.split(' (')[0].toLowerCase();
+      for (const row of BATTERY_COMPARISON_ROWS) {
+        const tr = document.createElement('tr');
+        if (row.name.toLowerCase().startsWith(activePrefix)) tr.className = 'is-current-row';
+        tr.append(
+          richHeading('td', 'exp-cmp-name', row.name),
+          element('td', 'exu-tabular', row.emf),
+          element('td', '', row.rechargeable),
+          richHeading('td', '', row.pros),
+          richHeading('td', '', row.cons)
+        );
+        tbody.append(tr);
+      }
+      tbl.append(thead, tbody);
+      scroller.append(tbl);
+      cmpBox.append(scroller);
+      secConc.append(cmpBox);
+    }
+
     const sigBox = element('div', 'exp-callout');
-    sigBox.append(element('strong', '', 'Ý nghĩa khoa học'), richParagraph('exp-card-text', ex.conclusion.significance));
+    sigBox.append(element('strong', '', 'Ý nghĩa khoa học & ứng dụng'), richParagraph('exp-card-text', ex.conclusion.significance));
     const noteBox = element('div', 'exp-callout is-warning');
-    noteBox.append(element('strong', '', 'Lưu ý tránh nhầm lẫn khi làm bài tập'), richParagraph('exp-card-text', ex.conclusion.misconception));
-    secConc.append(concList, sigBox, noteBox);
+    noteBox.append(element('strong', '', 'Lưu ý tránh nhầm lẫn khi làm bài tập & đề thi'), richParagraph('exp-card-text', ex.conclusion.misconception));
+    secConc.append(sigBox, noteBox);
 
     theoryGrid.append(secHistory, secSetup, secProc, secObs, secExp, secConc);
-    wrap.append(detailHead, jumpBar, simHost, theoryGrid);
+    if (siblingBar) wrap.append(detailHead, siblingBar, jumpBar, simHost, theoryGrid);
+    else wrap.append(detailHead, jumpBar, simHost, theoryGrid);
     body.replaceChildren(wrap);
   }
 

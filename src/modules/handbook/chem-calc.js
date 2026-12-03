@@ -68,7 +68,7 @@ export function mountChemCalcTab(host) {
   eqInput.type = 'text';
   eqInput.className = 'exam-input cc-main-input';
   eqInput.value = 'Cu + HNO3 -> Cu(NO3)2 + NO2 + H2O';
-  eqInput.placeholder = 'VD: Fe + HCl -> FeCl2 + H2 hoặc Cu + HCl -> CuCl2 + H2';
+  eqInput.placeholder = 'VD: FeSO4 + KMnO4 + H2SO4 -> ... (gõ chữ thường vẫn tự nhận diện)';
   eqInput.setAttribute('aria-label', 'Nhập phương trình hóa học');
   const eqSubmit = button('Cân bằng', 'primary-btn cc-submit-btn', () => {});
   eqSubmit.type = 'submit';
@@ -147,6 +147,12 @@ export function mountChemCalcTab(host) {
           sugRow.append(tryBtn);
         }
         alertBox.append(sugRow);
+      }
+
+      if (res.autoCorrected) {
+        alertBox.append(
+          element('small', 'cc-muted', 'Đã tự chuẩn hóa chữ hoa/thường theo ký hiệu nguyên tố IUPAC.')
+        );
       }
 
       eqOutput.append(alertBox);

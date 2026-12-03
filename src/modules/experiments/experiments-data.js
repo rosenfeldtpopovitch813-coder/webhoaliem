@@ -1,4 +1,7 @@
 // Curriculum-aligned experiment catalog for HTVVM Studio (extensible by subject & model).
+import { ELECTROCHEM_EXPERIMENTS, BATTERY_COMPARISON_ROWS } from './electrochem-data.js';
+
+export { BATTERY_COMPARISON_ROWS };
 
 export const EXPERIMENT_SUBJECTS = Object.freeze([
   { id: 'all', label: 'Tất cả môn học' },
@@ -98,5 +101,6 @@ export const EXPERIMENTS = [
       significance: 'Thí nghiệm Brown là bằng chứng thực nghiệm trực tiếp khẳng định sự tồn tại thực sự của nguyên tử, phân tử và đặt nền móng cho thuyết động học phân tử. Từ kết quả lý thuyết của Einstein (1905) và đo đạc của Jean Perrin (1908), giới vật lý đã tính được hằng số Avogadro $N_A$, chấm dứt cuộc tranh luận nhiều thập kỷ về sự tồn tại của nguyên tử.',
       misconception: 'Phân biệt dễ nhầm khi làm bài tập: Chuyển động Brown là chuyển động của hạt nhỏ lơ lửng (hạt phấn hoa, hạt bụi, hạt khói) quan sát được dưới kính hiển vi, KHÔNG phải bản thân chuyển động của các phân tử nước hay phân tử khí; nó là hệ quả gián tiếp do các phân tử chất lỏng/chất khí va chạm không cân bằng gây ra.'
     }
-  }
+  },
+  ...ELECTROCHEM_EXPERIMENTS
 ];

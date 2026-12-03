@@ -124,8 +124,12 @@ const SUP_TO_ASCII = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', 
 
 function normalizeFormulaInput(raw) {
   let s = String(raw ?? '').trim();
-  // Strip state annotations like (s), (l), (g), (aq) and arrows ↓ ↑
-  s = s.replace(/\(\s*(?:s|l|g|aq)\s*\)$/i, '').replace(/[↓↑]/g, '').trim();
+  // Strip trailing sentence punctuation and state annotations like (s), (l), (g), (aq), (r), (k), (dd) and arrows ↓ ↑
+  s = s
+    .replace(/[;,]+$/, '')
+    .replace(/\(\s*(?:s|l|g|aq|r|k|dd)\s*\)$/i, '')
+    .replace(/[↓↑]/g, '')
+    .trim();
   // Normalize Unicode subscripts/superscripts & dot symbols
   s = s
     .replace(/[₀-₉]/g, (c) => SUB_TO_ASCII[c] || c)
@@ -135,6 +139,13 @@ function normalizeFormulaInput(raw) {
     .replace(/\s+/g, '');
   return s;
 }
+
+const SIMPLE_MONATOMIC_IONS = Object.freeze({
+  fe: 'Fe', cu: 'Cu', zn: 'Zn', mg: 'Mg', ca: 'Ca', ba: 'Ba', al: 'Al',
+  cr: 'Cr', mn: 'Mn', ni: 'Ni', sn: 'Sn', pb: 'Pb', hg: 'Hg', ag: 'Ag',
+  co: 'Co', cd: 'Cd', sr: 'Sr', li: 'Li', na: 'Na', k: 'K', h: 'H',
+  o: 'O', s: 'S', n: 'N', p: 'P', cl: 'Cl', br: 'Br', i: 'I', f: 'F'
+});
 
 function extractTrailingCharge(str) {
   // Handle explicit electron token e- or e^-
@@ -148,20 +159,143 @@ function extractTrailingCharge(str) {
     const sign = caretMatch[2] === '+' ? 1 : -1;
     return { body: str.slice(0, caretMatch.index), charge: sign * mag, isElectron: false };
   }
-  // Trailing + or - without caret: NH4+, OH-, Fe3+, SO42- (only single-digit or bare +/-)
+  // Trailing + or - without caret: NH4+, OH-, Fe3+, fe2+, SO4^2-
   const bareSign = /([+-])$/.exec(str);
   if (bareSign) {
     const beforeSign = str.slice(0, -1);
     const sign = bareSign[1] === '+' ? 1 : -1;
-    // Check if preceded by bracket/letter (e.g. OH-, Fe+, MnO4-, NH4+) — note: for NH4+, 4 is subscript of H, charge is +1!
-    // Only interpret preceding digit as charge magnitude when explicitly written with ^ (e.g. Fe^3+, SO4^2-) or when string is Element+digit+sign like Fe3+, Cu2+, Al3+, Zn2+
-    const simpleMetalIon = /^([A-Z][a-z]?)([2-7])$/.exec(beforeSign);
-    if (simpleMetalIon && ELEMENT_BY_SYMBOL.has(simpleMetalIon[1])) {
-      return { body: simpleMetalIon[1], charge: sign * Number(simpleMetalIon[2]), isElectron: false };
+    // Only interpret preceding digit as charge magnitude for explicit monatomic ions (e.g. Fe3+, fe2+, Cu2+, S2-) — never NH4+!
+    const simpleIon = /^([A-Za-z]{1,2})([2-7])$/.exec(beforeSign);
+    if (simpleIon) {
+      const canonicalSym = SIMPLE_MONATOMIC_IONS[simpleIon[1].toLowerCase()];
+      if (canonicalSym) {
+        return { body: canonicalSym, charge: sign * Number(simpleIon[2]), isElectron: false };
+      }
     }
     return { body: beforeSign, charge: sign, isElectron: false };
   }
   return { body: str, charge: 0, isElectron: false };
+}
+
+// Smart case-recovery tables (used ONLY when strict IUPAC casing parse fails, or Caps Lock equation mismatch)
+const EXACT_LOWER_FORMULAS = Object.freeze({
+  co: 'CO', co2: 'CO2', no: 'NO', no2: 'NO2', n2o: 'N2O', n2o5: 'N2O5',
+  hf: 'HF', hcl: 'HCl', hbr: 'HBr', hi: 'HI', h2s: 'H2S', hcn: 'HCN',
+  h2o: 'H2O', h2o2: 'H2O2', h2so4: 'H2SO4', h2so3: 'H2SO3', hno3: 'HNO3', hno2: 'HNO2',
+  h3po4: 'H3PO4', h2co3: 'H2CO3', h2sio3: 'H2SiO3', hclo: 'HClO', hclo3: 'HClO3', hclo4: 'HClO4',
+  ch3cooh: 'CH3COOH', hcooh: 'HCOOH', ch3cooc2h5: 'CH3COOC2H5', ch3coona: 'CH3COONa', ch3cook: 'CH3COOK',
+  nh3: 'NH3', nh4: 'NH4', nh4cl: 'NH4Cl', nh4no3: 'NH4NO3', nh4oh: 'NH4OH',
+  naoh: 'NaOH', koh: 'KOH', lioh: 'LiOH', nacl: 'NaCl', kcl: 'KCl', nabr: 'NaBr', kbr: 'KBr',
+  nai: 'NaI', ki: 'KI', nano3: 'NaNO3', kno3: 'KNO3', na2so4: 'Na2SO4', k2so4: 'K2SO4',
+  na2co3: 'Na2CO3', k2co3: 'K2CO3', nahco3: 'NaHCO3', khco3: 'KHCO3', na2so3: 'Na2SO3',
+  na2sio3: 'Na2SiO3', naalo2: 'NaAlO2', na2zno2: 'Na2ZnO2', naclo: 'NaClO', kclo3: 'KClO3',
+  feso4: 'FeSO4', fe2o3: 'Fe2O3', fe3o4: 'Fe3O4', feo: 'FeO', fecl2: 'FeCl2', fecl3: 'FeCl3',
+  fes: 'FeS', fes2: 'FeS2', cuso4: 'CuSO4', cucl2: 'CuCl2', cuo: 'CuO', cu2o: 'Cu2O', cus: 'CuS',
+  kmno4: 'KMnO4', k2mno4: 'K2MnO4', mno2: 'MnO2', mnso4: 'MnSO4', mncl2: 'MnCl2',
+  k2cr2o7: 'K2Cr2O7', k2cro4: 'K2CrO4', cr2o3: 'Cr2O3', crcl3: 'CrCl3',
+  cocl2: 'CoCl2', cs2: 'CS2', sio2: 'SiO2', sicl4: 'SiCl4', p2o5: 'P2O5',
+  c6h12o6: 'C6H12O6', c2h5oh: 'C2H5OH', ch3oh: 'CH3OH', c6h6: 'C6H6'
+});
+
+const CHEM_MOTIFS = [
+  ['ch3cooh', 'CH3COOH', 36], ['hcooh', 'HCOOH', 28], ['ch3coo', 'CH3COO', 30], ['hcoo', 'HCOO', 24],
+  ['cr2o7', 'Cr2O7', 34], ['mno4', 'MnO4', 32], ['h2po4', 'H2PO4', 30], ['hpo4', 'HPO4', 28],
+  ['hso4', 'HSO4', 28], ['hso3', 'HSO3', 28], ['hco3', 'HCO3', 28],
+  ['so4', 'SO4', 24], ['so3', 'SO3', 24], ['no3', 'NO3', 24], ['no2', 'NO2', 24],
+  ['co3', 'CO3', 24], ['po4', 'PO4', 24], ['nh4', 'NH4', 24], ['nh3', 'NH3', 22],
+  ['clo4', 'ClO4', 28], ['clo3', 'ClO3', 28], ['clo2', 'ClO2', 26], ['clo', 'ClO', 22],
+  ['sio4', 'SiO4', 28], ['sio3', 'SiO3', 28], ['sio2', 'SiO2', 26],
+  ['alo2', 'AlO2', 26], ['zno2', 'ZnO2', 26],
+  ['h2o2', 'H2O2', 24], ['h2o', 'H2O', 22], ['co2', 'CO2', 22],
+  ['n2o5', 'N2O5', 24], ['n2o', 'N2O', 20], ['p2o5', 'P2O5', 24],
+  ['ch4', 'CH4', 22], ['ch3', 'CH3', 20], ['ch2', 'CH2', 18],
+  ['cooh', 'COOH', 28], ['coo', 'COO', 22], ['cho', 'CHO', 20], ['oh', 'OH', 14]
+];
+
+const TIER1_TWO_LETTER = new Set([
+  'Fe', 'Cu', 'Zn', 'Mg', 'Al', 'Na', 'Ca', 'Ba', 'Ag', 'Au',
+  'Hg', 'Pb', 'Mn', 'Cr', 'Cl', 'Br', 'Si', 'Li', 'Ni', 'Sn', 'Pt'
+]);
+const TIER2_TWO_LETTER_HIGH = new Set([
+  'Be', 'He', 'Ne', 'Ar', 'Kr', 'Xe', 'Ti', 'Ga', 'Ge', 'As', 'Se',
+  'Rb', 'Sr', 'Zr', 'Mo', 'Pd', 'Cd', 'Sb', 'Te', 'Bi'
+]);
+const TIER2_TWO_LETTER_LOW = new Set(['Co', 'Cs']);
+const TIER1_ONE_LETTER = new Set(['H', 'C', 'N', 'O', 'F', 'P', 'S', 'K', 'I']);
+const TIER2_ONE_LETTER = new Set(['B', 'V', 'W']);
+
+function elementCaseWeight(sym) {
+  if (sym.length === 2) {
+    if (TIER1_TWO_LETTER.has(sym)) return 12;
+    if (TIER2_TWO_LETTER_HIGH.has(sym)) return 9;
+    if (TIER2_TWO_LETTER_LOW.has(sym)) return 8;
+    return -8;
+  }
+  if (TIER1_ONE_LETTER.has(sym)) return 5;
+  if (TIER2_ONE_LETTER.has(sym)) return 3;
+  return -6;
+}
+
+function autoCaseFormulaSegment(segBody) {
+  const lower = segBody.toLowerCase();
+  if (EXACT_LOWER_FORMULAS[lower]) return EXACT_LOWER_FORMULAS[lower];
+
+  const n = lower.length;
+  const dp = new Array(n + 1).fill(-Infinity);
+  const out = new Array(n + 1).fill('');
+  dp[0] = 0;
+
+  for (let i = 0; i < n; i++) {
+    if (dp[i] === -Infinity) continue;
+    const ch = lower[i];
+
+    // Structural characters: brackets and digits pass through verbatim
+    if (ch === '(' || ch === ')' || ch === '[' || ch === ']' || (ch >= '0' && ch <= '9')) {
+      if (dp[i] > dp[i + 1]) {
+        dp[i + 1] = dp[i];
+        out[i + 1] = out[i] + ch;
+      }
+      continue;
+    }
+
+    if (ch < 'a' || ch > 'z') continue;
+
+    // Try high-confidence chemical motifs first
+    for (const [mLower, mCanon, bonus] of CHEM_MOTIFS) {
+      if (lower.startsWith(mLower, i)) {
+        const nextIdx = i + mLower.length;
+        const score = dp[i] + bonus;
+        if (score > dp[nextIdx]) {
+          dp[nextIdx] = score;
+          out[nextIdx] = out[i] + mCanon;
+        }
+      }
+    }
+
+    // Try 2-letter IUPAC element
+    if (i + 1 < n && lower[i + 1] >= 'a' && lower[i + 1] <= 'z') {
+      const sym2 = ch.toUpperCase() + lower[i + 1];
+      if (ELEMENT_BY_SYMBOL.has(sym2)) {
+        const score = dp[i] + elementCaseWeight(sym2);
+        if (score > dp[i + 2]) {
+          dp[i + 2] = score;
+          out[i + 2] = out[i] + sym2;
+        }
+      }
+    }
+
+    // Try 1-letter IUPAC element
+    const sym1 = ch.toUpperCase();
+    if (ELEMENT_BY_SYMBOL.has(sym1)) {
+      const score = dp[i] + elementCaseWeight(sym1);
+      if (score > dp[i + 1]) {
+        dp[i + 1] = score;
+        out[i + 1] = out[i] + sym1;
+      }
+    }
+  }
+
+  return dp[n] > -Infinity ? out[n] : null;
 }
 
 function parseGroupAtoms(str) {
@@ -248,12 +382,19 @@ export function formulaToLatex(normalizedFormula) {
   return out;
 }
 
-export function parseChemicalFormula(rawInput) {
-  const normalized = normalizeFormulaInput(rawInput);
-  if (!normalized || normalized.length > 120) {
+function formatChargeSuffix(charge) {
+  if (!charge) return '';
+  const abs = Math.abs(charge);
+  const sign = charge > 0 ? '+' : '-';
+  return `^${abs > 1 ? abs : ''}${sign}`;
+}
+
+export function parseChemicalFormula(rawInput, { forceAutoCase = false } = {}) {
+  const normalizedInput = normalizeFormulaInput(rawInput);
+  if (!normalizedInput || normalizedInput.length > 120) {
     throw new Error('Hãy nhập công thức hóa học hợp lệ (VD: Fe2(SO4)3, CuSO4.5H2O, CH3COOC2H5).');
   }
-  const { body, charge, isElectron } = extractTrailingCharge(normalized);
+  const { body, charge, isElectron } = extractTrailingCharge(normalizedInput);
   if (isElectron) {
     return {
       raw: String(rawInput).trim(),
@@ -261,6 +402,7 @@ export function parseChemicalFormula(rawInput) {
       body: 'e',
       charge: -1,
       isElectron: true,
+      autoCorrected: false,
       atoms: {},
       latex: '\\mathrm{e^-}'
     };
@@ -271,6 +413,9 @@ export function parseChemicalFormula(rawInput) {
 
   const totalAtoms = new Map();
   const hydrateSegments = body.split('.');
+  const canonicalSegments = [];
+  let autoCorrected = false;
+
   for (const seg of hydrateSegments) {
     if (!seg) throw new Error(`Dấu chấm ngậm nước thừa trong công thức "${rawInput}".`);
     const leadNumMatch = /^(\d+)(.+)$/.exec(seg);
@@ -279,7 +424,34 @@ export function parseChemicalFormula(rawInput) {
     if (!Number.isSafeInteger(segMult) || segMult <= 0 || segMult > 100) {
       throw new Error(`Hệ số ngậm nước không hợp lệ trong "${rawInput}".`);
     }
-    const segAtoms = parseGroupAtoms(segBody);
+
+    let finalSegBody = segBody;
+    let segAtoms = null;
+    if (!forceAutoCase) {
+      try {
+        segAtoms = parseGroupAtoms(segBody);
+      } catch {
+        segAtoms = null;
+      }
+    }
+    if (!segAtoms) {
+      const recovered = autoCaseFormulaSegment(segBody);
+      if (recovered) {
+        try {
+          segAtoms = parseGroupAtoms(recovered);
+          finalSegBody = recovered;
+          if (recovered !== segBody) autoCorrected = true;
+        } catch {
+          segAtoms = null;
+        }
+      }
+    }
+    if (!segAtoms) {
+      // Re-run strict parser to produce the clearest diagnostic error
+      parseGroupAtoms(segBody);
+    }
+
+    canonicalSegments.push(`${leadNumMatch ? leadNumMatch[1] : ''}${finalSegBody}`);
     for (const [sym, cnt] of segAtoms.entries()) {
       totalAtoms.set(sym, (totalAtoms.get(sym) || 0) + cnt * segMult);
     }
@@ -289,14 +461,19 @@ export function parseChemicalFormula(rawInput) {
     throw new Error(`Không nhận diện được nguyên tố nào trong "${rawInput}".`);
   }
 
+  const canonicalBody = canonicalSegments.join('.');
+  const canonicalNormalized = `${canonicalBody}${formatChargeSuffix(charge)}`;
+  if (canonicalBody !== body) autoCorrected = true;
+
   return {
     raw: String(rawInput).trim(),
-    normalized,
-    body,
+    normalized: canonicalNormalized,
+    body: canonicalBody,
     charge,
     isElectron: false,
+    autoCorrected,
     atoms: Object.fromEntries(totalAtoms.entries()),
-    latex: formulaToLatex(normalized)
+    latex: formulaToLatex(canonicalNormalized)
   };
 }
 
@@ -343,6 +520,7 @@ export function calculateMolarMass(rawFormula, { precision = 'school' } = {}) {
     formula: parsed.normalized,
     latex: parsed.latex,
     charge: parsed.charge,
+    autoCorrected: parsed.autoCorrected,
     atoms: parsed.atoms,
     precision,
     molarMass: Number(activeTotal.toFixed(precision === 'iupac' ? 3 : 2)),
@@ -833,7 +1011,10 @@ export function assessReactionFeasibility(reactants, products) {
   const isIonExchangeSide = (list) => list.every((x) =>
     x.role === 'salt' || x.role === 'base' || x.role === 'acid' || x.role === 'oxidizing-or-strong-acid' || x.role === 'water' || x.role === 'gas'
   );
-  if (rClass.length === 2 && isIonExchangeSide(rClass) && isIonExchangeSide(pClass)) {
+  const hasElectrolyteR = rClass.some((x) =>
+    x.role === 'salt' || x.role === 'base' || x.role === 'acid' || x.role === 'oxidizing-or-strong-acid'
+  );
+  if (rClass.length === 2 && hasElectrolyteR && isIonExchangeSide(rClass) && isIonExchangeSide(pClass)) {
     const hasAcidR = rClass.some((x) => x.role === 'acid' || x.role === 'oxidizing-or-strong-acid');
     const hasBaseR = rClass.some((x) => x.role === 'base');
     const bothSaltOrBase = !hasAcidR && rClass.every((x) => x.role === 'salt' || x.role === 'base');
@@ -896,8 +1077,22 @@ export function assessReactionFeasibility(reactants, products) {
   }
 
   // --------------------------------------------------------------------------
-  // RULE 6: Special condition reminders (Combustion, Thermal Decomposition, Esterification)
+  // RULE 6: Classic Redox (Permanganate / Dichromate in Acid), Combustion & Decomposition
   // --------------------------------------------------------------------------
+  if (
+    (rSet.has('KMnO4') && (rSet.has('H2SO4') || rSet.has('HCl')) && (pSet.has('MnSO4') || pSet.has('MnCl2')) && pSet.has('H2O')) ||
+    (rSet.has('K2Cr2O7') && (rSet.has('H2SO4') || rSet.has('HCl')) && (pSet.has('Cr2(SO4)3') || pSet.has('CrCl3')) && pSet.has('H2O'))
+  ) {
+    const oxLabel = rSet.has('KMnO4') ? 'potassium permanganate (KMnO₄, ion MnO₄⁻)' : 'potassium dichromate (K₂Cr₂O₇, ion Cr₂O₇²⁻)';
+    return {
+      status: 'feasible',
+      title: 'Phản ứng oxi hóa – khử xảy ra thuận lợi trong môi trường acid',
+      reason: `Chất oxi hóa mạnh ${oxLabel} trong môi trường acid dễ dàng oxi hóa chất khử (như Fe²⁺ → Fe³⁺ hoặc Cl⁻ → Cl₂), đồng thời bị khử về muối manganese(II) / chromium(III) và water (H₂O).`,
+      suggestion: rSet.has('FeSO4') && rSet.has('KMnO4')
+        ? 'Đây là phản ứng chuẩn độ kinh điển trong chương trình Hóa học 12 GDPT 2018 (xác định hàm lượng muối iron(II) bằng dung dịch KMnO₄ chuẩn trong môi trường H₂SO₄ loãng).'
+        : ''
+    };
+  }
   if (rSet.has('O2') && pSet.has('CO2') && pSet.has('H2O')) {
     return {
       status: 'feasible',
@@ -930,8 +1125,8 @@ export function assessReactionFeasibility(reactants, products) {
 function splitEquationSides(rawInput) {
   const s = String(rawInput ?? '').trim();
   if (!s) throw new Error('Hãy nhập phương trình phản ứng (VD: Fe + HCl -> FeCl2 + H2).');
-  // Support ->, -->, =>, <=>, ⇌, →, or =
-  const arrowRe = /<=>|⇌|-->|->|=>|→|=/;
+  // Support ->, -->, =>, <=>, ⇌, ↔, ⇄, ⇆, →, ⟶, ⇒, ⟹, or =
+  const arrowRe = /<=>|⇌|↔|⇄|⇆|-->|->|=>|⇒|⟶|⟹|→|=/;
   const match = arrowRe.exec(s);
   if (!match) {
     throw new Error('Phương trình cần có mũi tên "->" hoặc dấu "=" phân tách chất tham gia và sản phẩm.');
@@ -945,12 +1140,11 @@ function splitEquationSides(rawInput) {
   if (arrowRe.test(rightRaw)) {
     throw new Error('Chỉ nhập một mũi tên phản ứng trong mỗi phương trình.');
   }
-  return { leftRaw, rightRaw, isReversible: arrow === '<=>' || arrow === '⇌' };
+  return { leftRaw, rightRaw, isReversible: arrow === '<=>' || arrow === '⇌' || arrow === '↔' || arrow === '⇄' || arrow === '⇆' };
 }
 
 function splitSpeciesTerms(sideStr) {
-  // Split by '+' that is NOT part of an ion charge (like Fe^3+ or NH4+ or Fe3+ followed by +)
-  // Strategy: protect ^{...} and ^\d*[+-], and split on '+' surrounded by whitespace OR '+' after a complete species token
+  // Split by '+' that is NOT part of an ion charge (like Fe^3+ or NH4+ or fe2+ + mno4-)
   const tokens = [];
   let cur = '';
   let braceDepth = 0;
@@ -961,13 +1155,14 @@ function splitSpeciesTerms(sideStr) {
 
     if (ch === '+' && braceDepth === 0) {
       const prev = sideStr[i - 1] || '';
-      const next = sideStr[i + 1] || '';
-      // Keep '+' if immediately preceded by '^' or part of ion charge like Fe3+ + OH- (prev is digit/letter and next is whitespace or end)
+      const restAfter = sideStr.slice(i + 1);
+      // An ion charge '+' is only followed by end-of-side OR whitespace + another '+' separator (never directly followed by a species like "Fe+ HCl")
+      const followedByPlusOrEnd = /^\s*(?:\+|$)/.test(restAfter);
       const isChargePlus =
         prev === '^' ||
-        (/[0-9A-Za-z)\]]/.test(prev) && (next === '' || /\s/.test(next)) && cur.trim().length > 0 && (
+        (/[0-9A-Za-z)\]]/.test(prev) && followedByPlusOrEnd && cur.trim().length > 0 && (
           /\^\d*$/.test(cur) ||
-          /^(?:NH4|H|Na|K|Ag|Li|Cu|Fe|Al|Zn|Mg|Ca|Ba|Pb|Cr|Mn|Hg|Sn)[2-7]?$/.test(cur.trim())
+          /^(?:NH4|H|Na|K|Ag|Li|Cu|Fe|Al|Zn|Mg|Ca|Ba|Pb|Cr|Mn|Hg|Sn)[2-7]?$/i.test(cur.trim())
         ));
       if (isChargePlus) {
         cur += ch;
@@ -981,8 +1176,8 @@ function splitSpeciesTerms(sideStr) {
   }
   if (cur.trim()) tokens.push(cur.trim());
   if (!tokens.length) throw new Error('Thiếu công thức chất ở một vế của phương trình.');
-  // Strip any leading user-typed stoichiometric coefficient (e.g. "2HCl" -> "HCl")
-  return tokens.map((tok) => tok.replace(/^\d+\s*(?=[A-Z([e])/, ''));
+  // Strip any leading user-typed stoichiometric coefficient (e.g. "2HCl" -> "HCl", "10feso4" -> "feso4")
+  return tokens.map((tok) => tok.replace(/^\d+\s*(?=[A-Za-z(\[])/, ''));
 }
 
 export function balanceChemicalEquation(rawEquation) {
@@ -994,17 +1189,44 @@ export function balanceChemicalEquation(rawEquation) {
     throw new Error('Phương trình quá dài (tối đa 16 chất).');
   }
 
-  const reactants = leftTerms.map(parseChemicalFormula);
-  const products = rightTerms.map(parseChemicalFormula);
+  let reactants = leftTerms.map((t) => parseChemicalFormula(t));
+  let products = rightTerms.map((t) => parseChemicalFormula(t));
 
-  // Check element sets on both sides first for super-clear error messages
-  const leftEls = new Set();
-  const rightEls = new Set();
-  for (const r of reactants) Object.keys(r.atoms).forEach((el) => leftEls.add(el));
-  for (const p of products) Object.keys(p.atoms).forEach((el) => rightEls.add(el));
+  const getMissingElements = (rs, ps) => {
+    const lEls = new Set();
+    const rEls = new Set();
+    for (const r of rs) Object.keys(r.atoms).forEach((el) => lEls.add(el));
+    for (const p of ps) Object.keys(p.atoms).forEach((el) => rEls.add(el));
+    return {
+      leftEls: lEls,
+      rightEls: rEls,
+      missingOnRight: [...lEls].filter((el) => !rEls.has(el)),
+      missingOnLeft: [...rEls].filter((el) => !lEls.has(el))
+    };
+  };
 
-  const missingOnRight = [...leftEls].filter((el) => !rightEls.has(el));
-  const missingOnLeft = [...rightEls].filter((el) => !leftEls.has(el));
+  let elemCheck = getMissingElements(reactants, products);
+
+  // Caps Lock recovery: e.g. "CU + HCL -> CUCL2 + H2" where "CU" strictly parsed as C + U while "CUCL2" auto-cased to CuCl2
+  if (elemCheck.missingOnRight.length || elemCheck.missingOnLeft.length) {
+    const hasSuspiciousCaps = [...leftTerms, ...rightTerms].some((t) => /^[A-Z]{2,}/.test(t.trim()));
+    if (hasSuspiciousCaps) {
+      try {
+        const retryR = leftTerms.map((t) => parseChemicalFormula(t, { forceAutoCase: true }));
+        const retryP = rightTerms.map((t) => parseChemicalFormula(t, { forceAutoCase: true }));
+        const retryCheck = getMissingElements(retryR, retryP);
+        if (!retryCheck.missingOnRight.length && !retryCheck.missingOnLeft.length) {
+          reactants = retryR;
+          products = retryP;
+          elemCheck = retryCheck;
+        }
+      } catch {
+        // Keep original parse error diagnostics
+      }
+    }
+  }
+
+  const { leftEls, missingOnRight, missingOnLeft } = elemCheck;
   if (missingOnRight.length || missingOnLeft.length) {
     const msgs = [];
     if (missingOnRight.length) msgs.push(`Vế phải đang thiếu nguyên tố: ${missingOnRight.join(', ')}`);
@@ -1016,6 +1238,7 @@ export function balanceChemicalEquation(rawEquation) {
   const allSpecies = [...reactants, ...products];
   const leftCount = reactants.length;
   const hasCharge = allSpecies.some((sp) => sp.charge !== 0);
+  const autoCorrected = allSpecies.some((sp) => sp.autoCorrected);
 
   // Build integer matrix: each row is an element (+ optional charge row)
   // Reactants positive, products negative so sum(c_i * atoms) = 0
@@ -1078,6 +1301,7 @@ export function balanceChemicalEquation(rawEquation) {
     leftCoeffs,
     rightCoeffs,
     isReversible,
+    autoCorrected,
     balancedPlain,
     balancedLatex,
     atomBalance,
