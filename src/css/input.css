@@ -2672,3 +2672,95 @@ body.is-exam-lockdown .yt-persistent-host{display:none!important}
   .cc-mm-val-col{text-align:left}
   .cc-main-input,.cc-conv-input{font-size:16px}
 }
+
+/* ============================================================================
+   SỔ TAY CÔNG THỨC — TỦ SÁCH 5 MÔN & POPUP TRA CỨU NỔI XUYÊN TRANG
+   ============================================================================ */
+.handbook-panel--formulas{padding:16px}
+.fb-shell{display:grid;gap:16px}
+.fb-shell.is-reading{gap:0}
+
+.fb-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:14px;border:1px solid var(--stroke);background:var(--panel-2)}
+.fb-intro-copy{display:grid;gap:4px;max-width:740px}
+.fb-intro-copy strong{font-size:15px;color:var(--text)}
+.fb-intro-copy p{margin:0;font-size:12.5px;line-height:1.58;color:var(--muted)}
+
+.fb-shelf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.fb-book-card{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:16px;border-radius:16px;border:1px solid var(--stroke);background:var(--panel-2);transition:border-color .16s ease,transform .16s ease}
+.fb-book-card.is-ready{border-color:color-mix(in srgb,var(--fb-accent,var(--accent)) 45%,var(--stroke));background:var(--panel)}
+.fb-book-card.is-ready:hover{border-color:var(--accent);transform:translateY(-1px)}
+.fb-book-card.is-upcoming{opacity:.88}
+
+.fb-cover-wrap{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;border:1px solid color-mix(in srgb,var(--fb-accent,var(--accent)) 42%,var(--stroke));background:linear-gradient(155deg,var(--fb-accent,#1D3557),color-mix(in srgb,var(--fb-accent,#1D3557) 70%,#0f172a));box-shadow:inset 4px 0 0 rgba(255,255,255,.16),0 8px 18px rgba(0,0,0,.18)}
+.fb-book-card.is-ready .fb-cover-wrap{cursor:pointer}
+.fb-cover-img{display:block;width:100%;height:100%;object-fit:cover}
+.fb-cover-placeholder{display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:12px 10px 12px 14px;color:#f8fafc}
+.fb-cover-spine-mark{display:inline-flex;align-self:flex-start;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.16);font-size:10px;font-weight:800;letter-spacing:.08em}
+.fb-cover-placeholder strong{font-size:15px;line-height:1.25}
+.fb-cover-placeholder small{font-size:10.5px;opacity:.78}
+
+.fb-book-meta{display:grid;align-content:start;gap:7px;min-width:0}
+.fb-badge-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fb-subject-pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--fb-accent,var(--accent)) 16%,transparent);color:var(--text);border:1px solid color-mix(in srgb,var(--fb-accent,var(--accent)) 40%,var(--stroke));font-size:11px;font-weight:700}
+.fb-status-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700}
+.fb-status-pill.is-ready{background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.35)}
+[data-theme="light"] .fb-status-pill.is-ready,[data-theme="clay"] .fb-status-pill.is-ready{color:#047857}
+.fb-status-pill.is-soon{background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted);border:1px solid var(--stroke)}
+
+.fb-book-title{margin:0;font-size:15.5px;line-height:1.3;color:var(--text)}
+.fb-book-edition{font-size:11.5px;color:var(--muted)}
+.fb-book-desc{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+
+.fb-chip-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.fb-chap-chip{padding:2px 7px;border-radius:7px;border:1px solid var(--stroke);background:var(--panel-2);color:var(--text);font-size:11px}
+
+.fb-book-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px}
+.fb-read-btn{display:inline-flex;align-items:center;gap:6px}
+.fb-popup-trigger{display:inline-flex;align-items:center;gap:5px}
+.fb-ext-btn{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px}
+.fb-upcoming-note{font-size:11.5px;color:var(--muted);font-style:italic}
+
+/* Inline standalone book reader (preserves independent book theme inside iframe) */
+.fb-reader-shell{display:grid;grid-template-rows:auto minmax(0,1fr);border-radius:14px;overflow:hidden;border:1px solid var(--stroke);background:#141312;min-height:min(82vh,840px)}
+.fb-reader-shell:fullscreen{border-radius:0;border:0;min-height:100vh}
+.fb-reader-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;background:var(--panel-2);border-bottom:1px solid var(--stroke)}
+.fb-reader-left,.fb-reader-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fb-reader-title{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text)}
+.fb-reader-iframe{display:block;width:100%;height:100%;min-height:min(76vh,780px);border:0;background:#EAE5DC}
+.fb-reader-shell:fullscreen .fb-reader-iframe{min-height:calc(100vh - 52px)}
+
+/* Persistent Floating Formula Book Popup (stays open across all study routes) */
+.fb-popup-window{position:fixed;z-index:840;display:grid;grid-template-rows:42px minmax(0,1fr);border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,.36);background:#182234;box-shadow:0 22px 54px rgba(2,6,23,.48),0 2px 10px rgba(2,6,23,.25);touch-action:none}
+.fb-popup-window[hidden]{display:none!important}
+.fb-popup-window.is-maximized{inset:14px!important;width:auto!important;height:auto!important}
+.fb-popup-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;background:#162032;color:#f8fafc;border-bottom:1px solid rgba(148,163,184,.22);cursor:grab;user-select:none}
+.fb-popup-window.is-dragging .fb-popup-head{cursor:grabbing}
+.fb-popup-title-group{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.fb-popup-icon{display:grid;place-items:center;color:#93c5fd;flex:0 0 auto}
+.fb-popup-select{min-width:0;max-width:220px;flex:1;height:28px;line-height:26px;padding:0 8px;border-radius:7px;border:1px solid rgba(148,163,184,.28);background:rgba(15,23,42,.65);color:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-popup-select option{background:#0f172a;color:#f8fafc}
+.fb-popup-controls{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.fb-popup-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:27px;padding:0 8px;border-radius:7px;border:1px solid rgba(148,163,184,.26);background:rgba(255,255,255,.07);color:#e2e8f0;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.fb-popup-btn:hover{background:rgba(255,255,255,.16);color:#ffffff;border-color:rgba(148,163,184,.5)}
+.fb-popup-btn.is-active{background:#2563eb;border-color:#60a5fa;color:#ffffff}
+.fb-popup-btn.is-close:hover{background:#dc2626;border-color:#f87171;color:#ffffff}
+
+.fb-popup-body{position:relative;width:100%;height:100%;overflow:hidden;background:#EAE5DC}
+.fb-popup-iframe{display:block;width:100%;height:100%;border:0;background:#EAE5DC}
+.fb-popup-shield{position:absolute;inset:0;z-index:4;background:transparent}
+.fb-popup-resize-handle{position:absolute;right:0;bottom:0;z-index:5;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 48%,rgba(30,41,59,.55) 50%,rgba(30,41,59,.55) 60%,transparent 62%,transparent 74%,rgba(30,41,59,.55) 76%,rgba(30,41,59,.55) 86%,transparent 88%)}
+.fb-popup-window.is-maximized .fb-popup-resize-handle{display:none}
+
+.fb-popup-pill{position:fixed;right:84px;bottom:20px;z-index:830;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(148,163,184,.4);background:#1D3557;color:#FAF7F0;font-size:12.5px;font-weight:700;box-shadow:0 10px 26px rgba(2,6,23,.34);cursor:pointer}
+.fb-popup-pill[hidden]{display:none!important}
+.fb-popup-pill:hover{filter:brightness(1.1);transform:translateY(-1px)}
+
+body.is-exam-lockdown .fb-popup-window,body.is-exam-lockdown .fb-popup-pill{display:none!important}
+
+@media (max-width:768px){
+  .fb-book-card{grid-template-columns:1fr}
+  .fb-cover-wrap{max-width:168px}
+  .fb-popup-window.is-maximized{inset:8px!important;border-radius:12px}
+  .fb-popup-btn.is-preset{display:none}
+  .fb-popup-pill{right:74px;bottom:16px;height:36px;padding:0 11px;font-size:12px}
+}

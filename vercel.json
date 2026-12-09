@@ -26,7 +26,11 @@
       "destination": "/focus-notes/index.html"
     },
     {
-      "source": "/((?!api/|assets/|images/|icons/|exam-visual/|focus-notes/|favicon\\.(?:ico|png)|manifest\\.webmanifest|sw\\.js).*)",
+      "source": "/formula-books/math",
+      "destination": "/formula-books/math/index.html"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|icons/|exam-visual/|focus-notes/|formula-books/|favicon\\.(?:ico|png)|manifest\\.webmanifest|sw\\.js).*)",
       "destination": "/index.html"
     }
   ]

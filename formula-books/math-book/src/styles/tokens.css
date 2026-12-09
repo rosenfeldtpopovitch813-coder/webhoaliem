@@ -1,0 +1,291 @@
+/* ==========================================================================
+   KISEKI — Quỹ Tích Toán Học
+   Design Tokens: Kinari Uncoated Paper (Light) & Sumi Night Desk (Dark)
+   Authentic Japanese Print Editorial Palette — WCAG AA (>= 4.5:1) verified.
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* ---- Study Desk & Chrome ---- */
+  --desk-bg: #EAE5DC;
+  --desk-bg-edge: #E1DBD0;
+  --chrome-bg: #F6F2EA;
+  --chrome-border: rgba(28, 27, 25, 0.14);
+  --scrim-modal: rgba(20, 19, 18, 0.54);
+
+  /* ---- Kinari Uncoated Paper Surfaces (flat editorial hierarchy) ---- */
+  --paper: #FAF7F0;
+  --paper-tint: #F3EFE5;
+  --paper-alt: #ECE6DA;
+  --paper-elevated: #FFFDF8;
+  /* Compatibility aliases for SVG diagram primitives */
+  --surface-paper: var(--paper);
+  --surface-card: var(--paper);
+
+  /* ---- Sumi Ink Hierarchy (WCAG verified on #FAF7F0) ---- */
+  --ink: #1C1B19;           /* 16.09:1 */
+  --ink-secondary: #3F3B35; /* 10.39:1 */
+  --ink-muted: #5C574F;     /*  6.70:1 */
+  --ink-faint: #8A8378;     /* hairline / auxiliary graph ticks */
+  --ink-on-accent: #FAF7F0;
+
+  /* ---- Restrained 4-Ink Japanese Print Accents ---- */
+  --accent-aizome: #1D3557;         /* 11.55:1 on paper */
+  --accent-vermilion: #B8332A;      /*  5.54:1 on paper */
+  --accent-pine: #2A624B;           /*  6.66:1 on paper */
+  --accent-ochre: #A16218;          /*  4.59:1 UI/accent */
+  --accent-ochre-text: #8F5512;     /*  5.65:1 body text */
+  --accent-sumi: #5C574F;           /*  6.70:1 neutral */
+
+  /* ---- Soft Matte Print Washes (low-saturation editorial tints) ---- */
+  --tint-aizome: #EEF2F7;
+  --tint-aizome-border: rgba(29, 53, 87, 0.24);
+  --tint-vermilion: #FBF1EF;
+  --tint-vermilion-border: rgba(184, 51, 42, 0.26);
+  --tint-pine: #EFF6F2;
+  --tint-pine-border: rgba(42, 98, 75, 0.26);
+  --tint-ochre: #FBF4E8;
+  --tint-ochre-border: rgba(161, 98, 24, 0.28);
+  --tint-sumi: #F2EEE6;
+  --tint-sumi-border: rgba(92, 87, 79, 0.24);
+
+  /* ---- Editorial Rules & Focus ---- */
+  --border-hairline: rgba(28, 27, 25, 0.14);
+  --border-subtle: rgba(28, 27, 25, 0.14);
+  --border-strong: rgba(28, 27, 25, 0.28);
+  --border-ink: rgba(28, 27, 25, 0.56);
+  --ring-focus: #1D3557;
+  --ring-focus-glow: rgba(29, 53, 87, 0.22);
+
+  /* ---- Physical Tankōbon Book Binding & Paper Edge Lighting ---- */
+  --book-board-bg: #262523;
+  --book-spine-shadow-left: linear-gradient(
+    to left,
+    rgba(28, 27, 25, 0.14) 0%,
+    rgba(28, 27, 25, 0.05) 16%,
+    rgba(28, 27, 25, 0.01) 36%,
+    transparent 100%
+  );
+  --book-spine-shadow-right: linear-gradient(
+    to right,
+    rgba(28, 27, 25, 0.12) 0%,
+    rgba(28, 27, 25, 0.04) 16%,
+    rgba(28, 27, 25, 0.01) 36%,
+    transparent 100%
+  );
+  --book-spine-crease: rgba(28, 27, 25, 0.24);
+  --book-page-edge: #E6DFD2;
+  --book-page-edge-line: rgba(92, 84, 71, 0.22);
+  --book-outer-shadow:
+    0 18px 40px -12px rgba(28, 27, 25, 0.20),
+    0 6px 14px -6px rgba(28, 27, 25, 0.12),
+    0 0 0 1px rgba(28, 27, 25, 0.10);
+  --book-leaf-shadow: rgba(28, 27, 25, 0.28);
+  --book-leaf-sheen: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 252, 244, 0.34) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+
+  /* ---- Casio fx-580VN X Matte Technical Styling ---- */
+  --casio-lcd-bg: #D4DFD7;
+  --casio-lcd-top: #C7D5CB;
+  --casio-lcd-ink: #192922;       /* 11.10:1 */
+  --casio-lcd-border: #8FA395;
+  --casio-key-bg: #2B2A28;
+  --casio-key-ink: #FAF7F0;
+  --casio-key-shadow: #141312;
+  --casio-key-shift-bg: #A16218;
+  --casio-key-shift-ink: #FAF7F0;
+  --casio-key-alpha-bg: #B8332A;
+  --casio-key-alpha-ink: #FAF7F0;
+  --casio-key-func-bg: #1D3557;
+  --casio-key-func-ink: #FAF7F0;
+  --casio-key-exec-bg: #2A624B;
+  --casio-key-exec-ink: #FAF7F0;
+  --casio-key-num-bg: #FAF7F0;
+  --casio-key-num-ink: #1C1B19;
+  --casio-key-num-shadow: #C7C0B3;
+
+  /* ---- Active Recall ("Che công thức") Paper Mask ---- */
+  --recall-mask-bg: #EAEFF5;
+  --recall-mask-border: rgba(29, 53, 87, 0.36);
+
+  /* ---- Typography Families ---- */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- Editorial Print Type Scale ---- */
+  --text-2xs: 0.65rem;    /* 10.4px */
+  --text-xs: 0.72rem;     /* 11.5px */
+  --text-sm: 0.795rem;    /* 12.7px — crisp print textbook body */
+  --text-base: 0.875rem;  /* 14px */
+  --text-md: 0.96rem;     /* 15.4px */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.35rem;     /* 21.6px */
+  --text-2xl: 2.1rem;     /* 33.6px */
+
+  /* ---- Spacing Rhythm ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* ---- Crisp Print Radii (restrained, never bubbly) ---- */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-book: 6px;
+
+  /* ---- Subtle Print Elevation ---- */
+  --shadow-popover: 0 6px 20px -4px rgba(28, 27, 25, 0.16), 0 0 0 1px rgba(28, 27, 25, 0.08);
+  --shadow-modal: 0 20px 48px -12px rgba(28, 27, 25, 0.26), 0 0 0 1px rgba(28, 27, 25, 0.10);
+
+  /* ---- Z-Index Scale ---- */
+  --z-base: 1;
+  --z-chrome: 10;
+  --z-corner: 16;
+  --z-tabs: 24;
+  --z-flip-leaf: 32;
+  --z-topbar: 45;
+  --z-modal: 100;
+
+  /* ---- Tactile Motion Tokens (snappy ease-out, never sluggish) ---- */
+  --dur-press: 140ms;
+  --dur-ui: 170ms;
+  --dur-modal: 190ms;
+  --dur-flip: 420ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-flip: cubic-bezier(0.32, 0.72, 0.12, 1);
+
+  /* ---- Maximized Zero-Scroll Spread Proportions ---- */
+  --topbar-h: 40px;
+  --bottombar-h: 32px;
+  --book-max-w: 1380px;
+  --page-padding-x: 22px;
+  --page-block-gap: 8px;
+}
+
+/* ==========================================================================
+   Sumi Night Desk Dark Mode ([data-theme="dark"])
+   Warm matte sumi charcoal paper (#1D1C1A) + warm bone ink (#EDEAE2).
+   ========================================================================== */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ---- Night Study Desk & Chrome ---- */
+  --desk-bg: #141312;
+  --desk-bg-edge: #0F0E0D;
+  --chrome-bg: #181715;
+  --chrome-border: rgba(237, 234, 226, 0.12);
+  --scrim-modal: rgba(8, 8, 7, 0.74);
+
+  /* ---- Matte Sumi Paper Surfaces ---- */
+  --paper: #1D1C1A;
+  --paper-tint: #242320;
+  --paper-alt: #2B2926;
+  --paper-elevated: #262522;
+  --surface-paper: var(--paper);
+  --surface-card: var(--paper);
+
+  /* ---- Warm Bone Ink Hierarchy (WCAG verified on #1D1C1A) ---- */
+  --ink: #EDEAE2;           /* 14.16:1 */
+  --ink-secondary: #C7C2B8; /*  9.60:1 */
+  --ink-muted: #9C968B;     /*  5.80:1 */
+  --ink-faint: #706B62;     /* hairline / auxiliary graph ticks */
+  --ink-on-accent: #141312;
+
+  /* ---- Luminous Night Print Inks (all >= 4.6:1 on #1D1C1A) ---- */
+  --accent-aizome: #6FA0D8;         /* 6.24:1 */
+  --accent-vermilion: #DF5A49;      /* 4.62:1 */
+  --accent-pine: #58B387;           /* 6.66:1 */
+  --accent-ochre: #D99B43;          /* 7.07:1 */
+  --accent-ochre-text: #E2AB58;     /* 8.32:1 */
+  --accent-sumi: #A8A296;           /* 6.80:1 */
+
+  /* ---- Dark Matte Washes ---- */
+  --tint-aizome: rgba(111, 160, 216, 0.11);
+  --tint-aizome-border: rgba(111, 160, 216, 0.28);
+  --tint-vermilion: rgba(223, 90, 73, 0.11);
+  --tint-vermilion-border: rgba(223, 90, 73, 0.30);
+  --tint-pine: rgba(88, 179, 135, 0.11);
+  --tint-pine-border: rgba(88, 179, 135, 0.28);
+  --tint-ochre: rgba(217, 155, 67, 0.11);
+  --tint-ochre-border: rgba(217, 155, 67, 0.30);
+  --tint-sumi: rgba(168, 162, 150, 0.10);
+  --tint-sumi-border: rgba(168, 162, 150, 0.24);
+
+  /* ---- Editorial Rules & Focus ---- */
+  --border-hairline: rgba(237, 234, 226, 0.14);
+  --border-subtle: rgba(237, 234, 226, 0.14);
+  --border-strong: rgba(237, 234, 226, 0.26);
+  --border-ink: rgba(237, 234, 226, 0.52);
+  --ring-focus: #6FA0D8;
+  --ring-focus-glow: rgba(111, 160, 216, 0.28);
+
+  /* ---- Dark Physical Book Binding ---- */
+  --book-board-bg: #0E0D0C;
+  --book-spine-shadow-left: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.48) 0%,
+    rgba(0, 0, 0, 0.18) 16%,
+    rgba(0, 0, 0, 0.04) 36%,
+    transparent 100%
+  );
+  --book-spine-shadow-right: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.44) 0%,
+    rgba(0, 0, 0, 0.15) 16%,
+    rgba(0, 0, 0, 0.03) 36%,
+    transparent 100%
+  );
+  --book-spine-crease: rgba(0, 0, 0, 0.58);
+  --book-page-edge: #2C2A26;
+  --book-page-edge-line: rgba(237, 234, 226, 0.10);
+  --book-outer-shadow:
+    0 24px 52px -12px rgba(0, 0, 0, 0.65),
+    0 8px 20px -6px rgba(0, 0, 0, 0.48),
+    0 0 0 1px rgba(237, 234, 226, 0.09);
+  --book-leaf-shadow: rgba(0, 0, 0, 0.58);
+  --book-leaf-sheen: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(237, 234, 226, 0.09) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+
+  /* ---- Night Casio LCD & Keys ---- */
+  --casio-lcd-bg: #16241E;
+  --casio-lcd-top: #121E19;
+  --casio-lcd-ink: #D4E9DF;       /* 12.66:1 */
+  --casio-lcd-border: #335244;
+  --casio-key-bg: #292825;
+  --casio-key-ink: #EDEAE2;
+  --casio-key-shadow: #0F0E0D;
+  --casio-key-shift-bg: #B5792A;
+  --casio-key-shift-ink: #141312;
+  --casio-key-alpha-bg: #C74D3E;
+  --casio-key-alpha-ink: #FAF7F0;
+  --casio-key-func-bg: #304E75;
+  --casio-key-func-ink: #EDEAE2;
+  --casio-key-exec-bg: #367859;
+  --casio-key-exec-ink: #FAF7F0;
+  --casio-key-num-bg: #35332F;
+  --casio-key-num-ink: #EDEAE2;
+  --casio-key-num-shadow: #171614;
+
+  /* ---- Active Recall Night Mask ---- */
+  --recall-mask-bg: rgba(111, 160, 216, 0.14);
+  --recall-mask-border: rgba(111, 160, 216, 0.40);
+
+  --shadow-popover: 0 10px 26px -4px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(237, 234, 226, 0.10);
+  --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(237, 234, 226, 0.12);
+}

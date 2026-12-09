@@ -1,0 +1,50 @@
+/* ==========================================================================
+   KISEKI — Quỹ Tích Toán Học THPT
+   Minimal Integration Layer on top of tokens.css + book-theme.css
+   ========================================================================== */
+
+@media (min-width: 1024px) {
+  .kiseki-stage.is-open.mode-spread {
+    padding-right: 96px;
+    padding-left: 48px;
+  }
+}
+
+.kiseki-front-cover {
+  width: 100%;
+  height: 100%;
+}
+
+.kiseki-formula-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kiseki-casio-title-wrap {
+  min-width: 0;
+}
+
+.kiseki-bbt-x-cell,
+.kiseki-bbt-d-cell {
+  padding: 4px 5px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.kiseki-tab-label {
+  white-space: nowrap;
+}
+
+.kiseki-zoom-backdrop {
+  padding: 14px;
+}
+
+.math-diagram-caption {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  text-align: center;
+  font-style: italic;
+}

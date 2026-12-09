@@ -4,26 +4,44 @@ import { element, button } from '../../core/dom.js';
 
 export function renderHandbook() {
   const root = element('div', 'handbook-root'), hero = element('div', 'hero exam-hero');
-  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học, Hóa học IUPAC & Sơ đồ tư duy'), element('p', 'hero-subtitle', 'Tra cứu đủ 118 nguyên tố IUPAC, phổ hồng ngoại IR, cân bằng phương trình & tính phân tử khối chuẩn GDPT 2018, vẽ đồ thị hàm số và xây sơ đồ tư duy 4 hướng.'));
+  hero.append(element('h1', 'hero-title', 'Sổ tay khoa học, Công thức & Sơ đồ tư duy'), element('p', 'hero-subtitle', 'Tra cứu 118 nguyên tố IUPAC, phổ IR, Máy tính Hóa học GDPT 2018, vẽ đồ thị, sơ đồ tư duy 4 hướng và tủ sách Công thức lật trang hỗ trợ Popup tra cứu xuyên trang.'));
   const tabs = element('div', 'exam-tabs'), panel = element('section', 'exam-panel'); root.append(hero, tabs, panel);
-  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['chem-calc', 'Máy tính Hóa học'], ['graph', 'Máy vẽ đồ thị'], ['mindmap', 'Sơ đồ tư duy']];
+  const names = [['element', 'Bảng tuần hoàn'], ['ir', 'Phổ hồng ngoại IR'], ['chem-calc', 'Máy tính Hóa học'], ['graph', 'Máy vẽ đồ thị'], ['mindmap', 'Sơ đồ tư duy'], ['formulas', 'Công thức']];
   let elementModal = null;
   let mindmapCleanup = null;
+  let formulasCleanup = null;
   let activeTabSeq = 0;
   for (const [id, name] of names) tabs.append(button(name, 'exam-tab', () => show(id)));
   function show(name) {
     activeTabSeq += 1;
     const seq = activeTabSeq;
     if (mindmapCleanup) { mindmapCleanup(); mindmapCleanup = null; }
+    if (formulasCleanup) { formulasCleanup(); formulasCleanup = null; }
     if (elementModal) { elementModal.remove(); elementModal = null; }
     panel.classList.toggle('handbook-panel--mindmap', name === 'mindmap');
+    panel.classList.toggle('handbook-panel--formulas', name === 'formulas');
     panel.replaceChildren();
     if (name === 'element') elementTab();
     if (name === 'ir') irTab();
     if (name === 'chem-calc') chemCalcTab(seq);
     if (name === 'graph') graphTab();
     if (name === 'mindmap') mindmapTab(seq);
+    if (name === 'formulas') formulasTab(seq);
     for (const b of tabs.children) b.classList.toggle('selected', b.textContent === names.find(x => x[0] === name)[1]);
+  }
+
+  async function formulasTab(seq) {
+    const loading = element('div', 'route-loading', 'Đang mở tủ sách Công thức THPT…');
+    panel.append(loading);
+    try {
+      const { mountFormulaBooksTab } = await import('./formula-books.js');
+      if (seq !== activeTabSeq) return;
+      const instance = mountFormulaBooksTab(panel);
+      formulasCleanup = instance.cleanup;
+    } catch (err) {
+      if (seq !== activeTabSeq) return;
+      panel.replaceChildren(element('p', 'exam-error', `Không tải được tủ sách Công thức: ${err?.message || err}`));
+    }
   }
 
   async function chemCalcTab(seq) {
