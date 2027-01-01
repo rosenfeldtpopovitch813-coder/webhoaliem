@@ -53,15 +53,20 @@ function lucideDirectImports() {
 }
 
 // Build the full Lớp học Mực renderer as a same-origin sub-application.
-// Keep the existing HTVVM dist output; this config writes only to dist/focus-notes.
+// Alias onnxruntime-web to its pure WASM bundle (~14.2 MiB) instead of JSEP (~28.2 MiB) so all assets stay under Cloudflare Pages' 25 MiB cap.
 export default defineConfig({
   base: './',
   esbuild: { jsx: 'automatic' },
+  resolve: {
+    alias: {
+      'onnxruntime-web': path.resolve(__dirname, '../node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs'),
+    },
+  },
   plugins: [lucideDirectImports()],
   publicDir: 'public',
   build: {
     outDir: '../dist/focus-notes',
-    emptyOutDir: false,
+    emptyOutDir: true,
     sourcemap: false,
     reportCompressedSize: false,
     rollupOptions: { maxParallelFileOps: 2 }

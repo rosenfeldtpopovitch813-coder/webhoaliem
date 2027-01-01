@@ -253,12 +253,18 @@ export function renderHundredArena(host, { apiCall, availableDecks = [], initial
     content.replaceChildren(wrapRoom);
 
     let busy = false;
+    let roomFinished = false;
     const refresh = async () => {
-      if (busy || seq !== seqId || activeCode !== code || !wrapRoom.isConnected) return;
+      if (busy || roomFinished || document.hidden || seq !== seqId || activeCode !== code || !wrapRoom.isConnected) return;
       busy = true;
       try {
         const { room } = await apiCall('h100-state', { code }, 'GET');
         if (seq !== seqId) return;
+        if (String(room?.status || '').toUpperCase() === 'FINISHED') {
+          roomFinished = true;
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
         renderRoom(room);
       } catch (e) {
         if (seq === seqId) notice.textContent = e.message;
@@ -375,7 +381,7 @@ export function renderHundredArena(host, { apiCall, availableDecks = [], initial
 
     if (initialRoom) renderRoom(initialRoom);
     refresh();
-    pollTimer = setInterval(refresh, 1500);
+    pollTimer = setInterval(refresh, 2500);
   }
 
   if (initialCode) showJoin(initialCode);

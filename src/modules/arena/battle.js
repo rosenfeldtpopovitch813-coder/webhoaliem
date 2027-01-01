@@ -380,12 +380,18 @@ export function renderBattleMode(host, { apiCall, availableDecks = [], initialCo
     content.replaceChildren(wrap);
 
     let busy = false;
+    let roomFinished = false;
     const refresh = async () => {
-      if (busy || seq !== seqId || activeCode !== code || !wrap.isConnected) return;
+      if (busy || roomFinished || document.hidden || seq !== seqId || activeCode !== code || !wrap.isConnected) return;
       busy = true;
       try {
         const { room } = await apiCall('state', { code }, 'GET');
         if (seq !== seqId) return;
+        if (String(room?.status || '').toUpperCase() === 'FINISHED') {
+          roomFinished = true;
+          clearInterval(pollInterval);
+          pollInterval = null;
+        }
         renderRoomState(room);
       } catch (e) {
         if (seq === seqId) notice.textContent = e.message;
@@ -467,7 +473,7 @@ export function renderBattleMode(host, { apiCall, availableDecks = [], initialCo
 
     if (initialRoom) renderRoomState(initialRoom);
     refresh();
-    pollInterval = setInterval(refresh, 1400);
+    pollInterval = setInterval(refresh, 2500);
   }
 
   if (initialCode) showJoin(initialCode);

@@ -119,6 +119,7 @@ export default async function handler(req, res) {
       assert(/^[0-9a-f-]{36}$/i.test(id), 'Phiên không hợp lệ.');
       let addedMs = 0;
       const focusAwayMs = Number(body.focusAwayMs);
+      let shouldSyncBoard = action === 'stop';
       const txRes = await rtdbTransaction(userPath, (raw) => {
         const cur = raw && typeof raw === 'object' ? raw : {};
         const txNow = Date.now();
@@ -135,12 +136,22 @@ export default async function handler(req, res) {
           : applyHeartbeat(baseCur, txNow, id, name);
         if (!updated.accepted) return abortTx('Phiên học không hợp lệ hoặc đã thay đổi.', 409);
         addedMs = updated.added || 0;
-        const nextState = { ...updated.state, photoURL: effectivePhotoUrl(cur, user.photoURL) };
+        const lastBoardSyncAt = Number(cur.lastBoardSyncAt) || 0;
+        if (action === 'stop' || txNow - lastBoardSyncAt >= 180_000) {
+          shouldSyncBoard = true;
+        }
+        const nextState = {
+          ...updated.state,
+          photoURL: effectivePhotoUrl(cur, user.photoURL),
+          ...(shouldSyncBoard ? { lastBoardSyncAt: txNow } : { lastBoardSyncAt })
+        };
         if (action === 'stop') delete nextState.session;
         return nextState;
       });
       const finalState = txRes.val && typeof txRes.val === 'object' ? txRes.val : {};
-      await syncLeaderboardProjection(user.uid, finalState, user.name, user.photoURL);
+      if (shouldSyncBoard) {
+        await syncLeaderboardProjection(user.uid, finalState, user.name, user.photoURL);
+      }
       return res.json({
         stats: summarizeStudyStats(finalState, Date.now()),
         awayAddedSeconds: Math.floor(addedMs / 1000)

@@ -428,7 +428,15 @@ function updateNotice() {
   frame.notice.textContent = message;
 }
 function setSyncBadge() { frame.status.textContent = AppClock.isSynced ? 'Giờ máy chủ đã đồng bộ' : 'Giờ máy chủ chưa đồng bộ'; frame.status.classList.toggle('synced', AppClock.isSynced); }
-async function syncClock() { await AppClock.syncWithServer(); AppStore.set('timeSynced', AppClock.isSynced); setSyncBadge(); }
+let lastClockSyncAt = 0;
+async function syncClock(force = false) {
+  const now = Date.now();
+  if (!force && AppClock.isSynced && now - lastClockSyncAt < 600_000) return;
+  lastClockSyncAt = now;
+  await AppClock.syncWithServer();
+  AppStore.set('timeSynced', AppClock.isSynced);
+  setSyncBadge();
+}
 
 initializeTheme(); createShell(); mountAIBot(); mountPersistentMusicPlayer(); mountPersistentFocusWidget(); mountPersistentYouTubePlayer(); mountFormulaBookPopup(); startRouter(); startAuth();
 frame.select.value = AppStore.get('theme');
@@ -448,6 +456,6 @@ else if (!databaseReady) AppStore.set('notice', 'Chưa cấu hình URL Realtime 
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); window.__htvvmInstallPrompt = event; if (frame?.installApp) frame.installApp.hidden = false; });
 window.addEventListener('appinstalled', () => { window.__htvvmInstallPrompt = null; if (frame?.installApp) frame.installApp.hidden = true; });
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('PWA worker registration failed:', error));
-drawAccount(); drawEntryScreen(); drawRoute(); syncClock();
-window.addEventListener('pageshow', syncClock);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+drawAccount(); drawEntryScreen(); drawRoute(); syncClock(true);
+window.addEventListener('pageshow', () => syncClock(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(false); });

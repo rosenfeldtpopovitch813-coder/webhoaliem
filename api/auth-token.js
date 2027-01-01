@@ -1,4 +1,5 @@
-import { adminAuth } from '../lib/firebase-admin.js';
+import { verifyFirebaseIdToken } from '../lib/firebase-web.js';
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET') {
@@ -9,7 +10,7 @@ export default async function handler(req, res) {
   const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(authorization);
   if (!match) return res.status(401).json({ error: 'AUTH_REQUIRED' });
   try {
-    const decoded = await adminAuth().verifyIdToken(match[1], true);
+    const decoded = await verifyFirebaseIdToken(match[1]);
     return res.status(200).json({ uid: decoded.uid, role: 'user', emailVerified: decoded.email_verified === true });
   } catch (err) {
     console.error('Token validation failed:', err.code || 'UNKNOWN');

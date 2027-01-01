@@ -1,9 +1,9 @@
 import { getVNDayIndex } from './time-utils.js';
-export const HEARTBEAT_MS = 15000;
-export const MAX_GAP_MS = 45000;
+export const HEARTBEAT_MS = 60000;
+export const MAX_GAP_MS = 135000;
 export const MAX_FOCUS_AWAY_MS = 30 * 60 * 1000;
 export const MAX_ALLOWLIST_ITEMS = 3;
-export const SESSION_TTL_MS = 90000;
+export const SESSION_TTL_MS = 210000;
 export const TITLES = Object.freeze([{seconds:0,label:'Nước tinh khiết'},{seconds:3600,label:'Caffein'},{seconds:7200,label:'Dopamine'},{seconds:10800,label:'Adrenaline'},{seconds:14400,label:'Serotonin'},{seconds:18000,label:'Cortisol'}]);
 export function titleFor(seconds){ return [...TITLES].reverse().find(x=>seconds>=x.seconds)?.label||TITLES[0].label; }
 export function streakNext(previousDay,previousStreak,timestamp){const day=getVNDayIndex(timestamp);const prev=Math.max(0,Math.floor(Number(previousStreak)||0));return previousDay===day?Math.max(1,prev):previousDay===day-1?prev+1:1;}

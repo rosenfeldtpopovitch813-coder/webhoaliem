@@ -1564,7 +1564,7 @@ async function begin(host, id, options = {}) {
     });
     updateProgress();
     if (localIsNewer || answeredCount(answers) > 0 || flaggedQuestions.size > 0) queueDraftSave();
-    ticker = setInterval(update, 250); autosaveTicker = setInterval(syncDraft, 8000); update();
+    ticker = setInterval(update, 250); autosaveTicker = setInterval(syncDraft, 25000); update();
   } catch (e) {
     exitExamLockdown();
     if (e?.code === 'PASSWORD_REQUIRED' || e?.code === 'PASSWORD_INVALID') {

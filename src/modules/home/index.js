@@ -1293,6 +1293,7 @@ export function renderHome() {
   };
   document.addEventListener('visibilitychange', onVisibilityRefresh);
 
+  let lastLoadedUid = auth?.currentUser?.uid || '';
   const unsubscribeUser = AppStore.subscribe('user', (nextUser) => {
     if (!alive) return;
     paintProfileCard();
@@ -1311,8 +1312,13 @@ export function renderHome() {
         setCalendarSyncLabel('Lưu cục bộ trên máy', '');
       }
     }
-    loadBoard();
-    loadExamProgress();
+    if (nextUid !== lastLoadedUid) {
+      lastLoadedUid = nextUid;
+      loadBoard();
+      loadExamProgress();
+    } else if (cachedBoardData) {
+      renderBoardRows();
+    }
   });
   const unsubscribeCalendar = AppStore.subscribe('syncedCalendar', (serverCal) => {
     if (!alive || !auth?.currentUser) return;
