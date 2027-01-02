@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     return fail(res, error);
   }
 
-  const isProd = process.env.VERCEL_ENV === 'production' || process.env.CF_PAGES === '1';
+  const isProd = process.env.VERCEL_ENV === 'production' || process.env.CF_PAGES === '1' || (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers');
   const adminAllowed = isAdminUser(user);
   const allowlistConfigured = hasConfiguredAdminAllowlist();
   if (allowlistConfigured && !adminAllowed) {
